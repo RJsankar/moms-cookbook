@@ -168,6 +168,47 @@ async function startRecording() {
 
 // Best-effort live transcript using the phone's own speech recognition (free; Chrome on Android
 // supports Tamil). The audio is what matters; the transcript is only a head start for RJ.
+// Give the recogniser the recorder's own microphone track where the browser allows it.
+// On Android the recorder and the recogniser can't both open the microphone, so without this no words come through.
+function srStart(sr, stream) {
+  const t = stream && stream.getAudioTracks()[0];
+  if (t && t.readyState === "live") { try { return sr.start(t); } catch (e) { if (e.name !== "InvalidStateError" && e.name !== "TypeError") throw e; } }
+  sr.start();
+}
+
+// Listen to a saved recording again (silently) and turn it into words. Used when the words were missed while recording.
+async function hearRecording(blob, onText, onTime) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) throw new Error("This browser can't turn speech into words. Please use Chrome.");
+  const a = new Audio(); a.muted = true; a.src = URL.createObjectURL(blob);
+  await a.play();
+  const cap = a.captureStream ? a.captureStream() : a.mozCaptureStream();
+  const track = cap.getAudioTracks()[0];
+  if (!track) throw new Error("Couldn't read the recording.");
+  const finals = []; let partial = "", failed = "";
+  const sr = new SR(); sr.lang = C.speechLang; sr.continuous = true; sr.interimResults = true;
+  sr.onresult = e => {
+    partial = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript.trim();
+      if (e.results[i].isFinal) { if (t) finals.push(t); } else partial += " " + t;
+    }
+    onText((finals.join(" ") + " " + partial).trim());
+  };
+  return new Promise((done, fail) => {
+    sr.onerror = e => { if (["not-allowed", "service-not-allowed", "network", "language-not-supported"].includes(e.error)) failed = e.error; };
+    sr.onend = () => {
+      if (partial.trim()) { finals.push(partial.trim()); partial = ""; }
+      if (!a.ended && !failed) { try { return sr.start(track); } catch (e) {} }
+      a.ontimeupdate = null; a.pause(); URL.revokeObjectURL(a.src);
+      failed && !finals.length ? fail(new Error(failed === "network" ? "No internet. The words need the internet to come through." : "This phone or browser can't turn Tamil speech into words.")) : done(finals.join(" "));
+    };
+    a.ontimeupdate = () => onTime && onTime(a.currentTime);
+    a.onended = () => { try { sr.stop(); } catch (e) {} };
+    try { sr.start(track); } catch (e) { a.ontimeupdate = null; a.pause(); fail(new Error("This browser can't listen to a saved recording. Please use Chrome on a laptop.")); }
+  });
+}
+
 function startSpeech() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR || !rec) return;
@@ -183,13 +224,13 @@ function startSpeech() {
     const live = $("live");
     if (live) live.textContent = (rec.finals.slice(-2).join(" ") + " " + rec.partial).trim();
   };
-  sr.onerror = e => { if (["not-allowed", "service-not-allowed", "audio-capture"].includes(e.error)) rec && (rec.noSpeech = true); };
+  sr.onerror = e => { if (rec) rec.srErr = e.error; if (["not-allowed", "service-not-allowed"].includes(e.error)) rec && (rec.noSpeech = true); };
   sr.onend = () => {
     // a partial guess left hanging when recognition ends is kept once, not lost
     if (rec && rec.partial) { rec.finals.push(rec.partial); rec.partial = ""; }
-    if (rec && rec.on && !rec.paused && !rec.noSpeech) setTimeout(() => { try { rec && rec.on && !rec.paused && sr.start(); } catch (e) {} }, 250);
+    if (rec && rec.on && !rec.paused && !rec.noSpeech) setTimeout(() => { try { rec && rec.on && !rec.paused && srStart(sr, rec.stream); } catch (e) {} }, 250);
   };
-  try { sr.start(); rec.sr = sr; } catch (e) {}
+  try { srStart(sr, rec.stream); rec.sr = sr; } catch (e) {}
 }
 
 // Pause keeps the same take: audio, timer and words carry on after Resume.
@@ -205,7 +246,7 @@ function togglePause() {
   } else {
     rec.start = Date.now(); rec.paused = false;
     try { rec.mr.resume(); } catch (e) {}
-    try { rec.sr && rec.sr.start(); } catch (e) {}
+    try { rec.sr && srStart(rec.sr, rec.stream); } catch (e) {}
     btn.className = "btn-glass pause"; btn.innerHTML = I("pause") + "<span>Pause</span>";
     pill.innerHTML = "<b></b>Recording"; pill.classList.remove("paused");
   }
@@ -351,7 +392,8 @@ async function viewEdit(id) {
     <div class="card">
       <h2>${I("text")}What the phone heard</h2>
       <textarea id="tr" aria-label="Transcript">${esc(r.transcript)}</textarea>
-      <p class="help">${r.transcript ? "A rough draft from the phone. Fix any words you like, then let Claude tidy it into a recipe." : "The phone didn't catch any words. Listen to the recording and type what was said here, roughly is fine."}</p>
+      <p class="help" id="trHelp">${r.transcript ? "A rough draft from the phone. Fix any words you like, then let Claude tidy it into a recipe." : "The words weren't picked up while recording, but the voice is saved. Tap the button below and the app will listen to the recording again and write the words."}</p>
+      <div class="btnrow"><button type="button" class="${r.transcript ? "btn-line" : "btn-grad"} btn-sm" id="hear">${I("wave")}${r.transcript ? "Listen again for the words" : "Get the words from the recording"}</button></div>
     </div>
 
     <div class="card ai">
@@ -402,6 +444,20 @@ async function viewEdit(id) {
     <div class="savebar"><button type="button" class="btn-grad" id="save">Save changes</button><span id="saved" class="status" role="status"></span></div>`;
 
   editDirty = false;
+  $("hear").onclick = async () => {
+    const btn = $("hear"), tr = $("tr"), help = $("trHelp"), before = tr.value;
+    if (before.trim() && !confirm("Replace the words in the box with what the app hears now?")) return;
+    btn.disabled = true; btn.innerHTML = I("wave") + "Listening…";
+    help.textContent = "Listening to the recording. This takes as long as the recording itself. Keep this page open.";
+    try {
+      const blob = await Store.mediaBlob(r.audio);
+      const text = await hearRecording(blob, t => { tr.value = t; }, t => { btn.innerHTML = I("wave") + "Listening… " + mmss(t); });
+      tr.value = text || before;
+      help.textContent = text ? "Done. Fix any words you like, then let Claude tidy it into a recipe." : "No words came through. The recording may be quiet or noisy. You can type the words roughly instead.";
+      if (text) { editDirty = true; $("saved").textContent = "Not saved"; }
+    } catch (e) { tr.value = before; help.textContent = e.message; }
+    btn.disabled = false; btn.innerHTML = I("wave") + "Listen again for the words";
+  };
   app.querySelectorAll("#tr, #ti, #ck, #ing, #st, #rd").forEach(el => el.addEventListener("input", () => { editDirty = true; $("saved").textContent = "Not saved"; }));
   const gather = () => Object.assign(r, { transcript: $("tr").value, title: $("ti").value.trim(), cook: $("ck").value,
     ingredients: $("ing").value, steps: $("st").value, ready: $("rd").checked });
