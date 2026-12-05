@@ -31,13 +31,14 @@ const P = {
   trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
   spark: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 17v4"/><path d="M17 19h4"/>',
   clip: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
+  plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
   redo: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>'
 };
 const I = (n, cls = "i") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
-const brand = () => `<div class="brand"><span class="dot">${I("chef")}</span>${esc(C.appName || "Amma's Kitchen")}</div>`;
-const avatar = c => c.photo ? `<img class="av" src="${esc(c.photo)}" alt="">` : `<span class="av" style="background:${esc(c.colour)}">${esc(c.initial || (c.en || c.ta).split(/['’\s]/)[0].slice(0, 3))}</span>`;
+const brand = () => `<div class="brand"><span class="dot">${I("chef")}</span>${esc(C.appName || "Our Family Kitchen")}</div>`;
+const avatar = c => c.photo ? `<img class="av" src="${esc(c.photo)}" alt="">` : `<span class="av" style="background:${esc(c.colour)}">${c.guest ? I("plus") : esc(c.initial || (c.en.length <= 3 ? c.en : c.en.slice(0, 1)))}</span>`;
 
-// ================= Amma: record =================
+// ================= Record ==================
 let rec = null; // the recording in progress
 
 function viewRecord(note) {
@@ -99,7 +100,7 @@ async function startRecording() {
 
   try { rec.lock = await navigator.wakeLock.request("screen"); } catch (e) {}
 
-  // live waveform, so she can see it is hearing her
+  // live waveform, so the cook can see it is listening
   try {
     const ac = new (window.AudioContext || window.webkitAudioContext)();
     const an = ac.createAnalyser(); an.fftSize = 128; an.smoothingTimeConstant = .7;
@@ -235,7 +236,7 @@ async function viewEdit(id) {
     <p class="soft" style="margin:6px 0 20px">${esc(c.en)} · recorded ${fmtDate(r.createdAt)}</p>
 
     <div class="card">
-      <h2>${I("wave")}Her recording</h2>
+      <h2>${I("wave")}The recording</h2>
       <audio controls preload="metadata" src="${esc(audio || "")}"></audio>
       <div class="btnrow"><a class="btn btn-line btn-sm" href="${esc(audio || "")}" download="recipe-${esc(r.id)}">${I("download")}Download audio</a></div>
     </div>
@@ -243,13 +244,13 @@ async function viewEdit(id) {
     <div class="card">
       <h2>${I("text")}What the phone heard</h2>
       <textarea id="tr" aria-label="Transcript">${esc(r.transcript)}</textarea>
-      <p class="help">${r.transcript ? "A rough draft from the phone. Fix any words you like, then let Claude tidy it into a recipe." : "The phone didn't catch any words. Listen to the recording and type what she says here, roughly is fine."}</p>
+      <p class="help">${r.transcript ? "A rough draft from the phone. Fix any words you like, then let Claude tidy it into a recipe." : "The phone didn't catch any words. Listen to the recording and type what was said here, roughly is fine."}</p>
     </div>
 
     <div class="card ai">
       <h2>${I("spark")}Clean up with Claude</h2>
       <ol class="steps3">
-        <li><b>Open Claude.</b> It opens in a new tab with her words and the instructions already filled in. Press send.</li>
+        <li><b>Open Claude.</b> It opens in a new tab with the words and the instructions already filled in. Press send.</li>
         <li><b>Copy Claude's whole answer.</b></li>
         <li><b>Fill the recipe.</b> Tap the button below. Check it, then Save.</li>
       </ol>
@@ -307,7 +308,7 @@ async function viewEdit(id) {
   };
   $("ask").onclick = () => {
     const prompt = claudePrompt(cookOf($("ck").value), $("tr").value);
-    if (!$("tr").value.trim()) { $("aiMsg").textContent = "There are no words to clean up yet. Type roughly what she says first."; return; }
+    if (!$("tr").value.trim()) { $("aiMsg").textContent = "There are no words to clean up yet. Type roughly what was said first."; return; }
     try { navigator.clipboard.writeText(prompt).catch(() => {}); } catch (e) {}
     window.open("https://claude.ai/new?q=" + encodeURIComponent(prompt), "_blank", "noopener");
     $("aiMsg").textContent = "Claude opened in a new tab (the prompt is also copied, in case the box is empty). Come back here when it has answered.";
@@ -359,14 +360,14 @@ function shrink(file) {
 function claudePrompt(cook, transcript) {
   return `Please turn this voice recording into a recipe for our family cookbook.
 
-The cook is ${cook.en}. She spoke in Tamil mixed with English, and the text below came from a phone's speech recognition, so it has mistakes and missing punctuation.
+The cook is ${cook.guest ? "a family guest" : cook.en}. They spoke in Tamil mixed with English, and the text below came from a phone's speech recognition, so it has mistakes and missing punctuation.
 
 How to write it:
 - Fix words the phone obviously misheard, using cooking sense.
-- Keep Tamil words in Tamil script and English words in English, the way she said them. Don't translate.
-- Keep her quantities, timings and tips. Don't invent ingredients or steps she didn't mention.
-- Each ingredient on its own line with its quantity, if she gave one.
-- Short, clear steps in her order.
+- Keep Tamil words in Tamil script and English words in English, the way they were said. Don't translate.
+- Keep their quantities, timings and tips. Don't invent ingredients or steps that weren't mentioned.
+- Each ingredient on its own line with its quantity, if one was given.
+- Short, clear steps in the order they were said.
 
 Reply with ONLY this, nothing before or after:
 TITLE: <dish name>
@@ -420,7 +421,8 @@ async function viewBook() {
   const photos = new Map(await Promise.all(all.map(async r => [r.id, await Store.mediaUrl(r.photo).catch(() => null)])));
   const placeholder = !C.publicUrl || !Store.online;
   const year = new Date().getFullYear();
-  const names = C.cooks.map(c => esc(c.ta)).join("<i></i>");
+  const family = C.cooks.filter(c => !c.guest);
+  const names = family.map(c => esc(c.ta)).join("<i></i>");
   let folio = 3, chapterNo = 0;
   const pages = [];
   for (const c of C.cooks) {
@@ -429,17 +431,17 @@ async function viewBook() {
     chapterNo++;
     pages.push(`<section class="sheet plain chapter">
       <p class="num">Chapter ${chapterNo}</p>${ORN}
-      <h2>${esc(c.ta)}</h2><p class="en">From ${esc(c.en)}'s kitchen</p>
+      <h2>${esc(c.guest ? "விருந்தினர் சமையல்" : c.ta)}</h2><p class="en">${c.guest ? "From the friends at our table" : "From " + esc(c.en) + "'s kitchen"}</p>
       <p class="count">${mine.length} recipe${mine.length === 1 ? "" : "s"}</p></section>`);
     folio++;
     for (const r of mine) {
       folio++;
       const ing = lines(r.ingredients), st = lines(r.steps), ph = photos.get(r.id);
       pages.push(`<section class="sheet recipe">
-        <div class="run"><span>${esc(c.ta)}</span><span>${esc(C.appName || "Amma's Kitchen")}</span></div>
+        <div class="run"><span>${esc(c.ta)}</span><span>${esc(C.bookTitleEn || C.appName || "")}</span></div>
         <div class="head">
           <div><h2>${esc(r.title || "Untitled")}</h2><div class="rule">${RULE}</div></div>
-          <figure class="voice"><div class="qrbox">${qrSvg(playUrl(r.id))}</div><figcaption>Scan to hear<br>her tell it</figcaption></figure>
+          <figure class="voice"><div class="qrbox">${qrSvg(playUrl(r.id))}</div><figcaption>Scan to hear<br>the recording</figcaption></figure>
         </div>
         ${ph ? `<img class="photo" src="${esc(ph)}" alt="">` : ""}
         <div class="cols ${ing.length && st.length ? "" : "solo"}">
@@ -468,7 +470,7 @@ async function viewBook() {
       </section>
       <section class="sheet plain titlepage">
         ${ORN}<h1>${esc(C.bookTitle)}</h1><p class="en-title">${esc(C.bookTitleEn || C.appName || "")}</p>
-        <p class="from">Recipes from the kitchens of</p><p class="names">${C.cooks.map(c => esc(c.ta)).join(" &amp; ")}</p>
+        <p class="from">Recipes from the kitchens of</p><p class="names">${family.map(c => esc(c.ta)).join(", ").replace(/, ([^,]*)$/, " &amp; $1")}</p>
         <p class="yr">${year}</p>
       </section>
       <section class="sheet plain dedication">
@@ -493,7 +495,7 @@ async function viewPlay(id) {
     <section class="play">
       ${brand()}
       <h1 style="margin-top:28px">${esc(r.title || "A family recipe")}</h1>
-      <p class="who">In ${esc(c.en)}'s voice</p>
+      <p class="who">In ${c.guest ? "our guest" : esc(c.en)}'s own voice</p>
       <button type="button" class="play-orb" id="pp" aria-label="Play">
         <svg class="ring" viewBox="0 0 240 240" aria-hidden="true"><circle cx="120" cy="120" r="${R}" stroke-dasharray="${L}" stroke-dashoffset="${L}" id="ring"/></svg>
         ${I("play")}

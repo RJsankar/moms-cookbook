@@ -61,22 +61,24 @@ button:disabled { opacity: .45; cursor: default; transform: none; }
 .brand .dot { width: 30px; height: 30px; border-radius: 10px; background: var(--grad); display: grid; place-items: center; color: #2a0f05; }
 .brand .dot svg { width: 16px; height: 16px; stroke-width: 2.5; }
 .rec-screen { min-height: calc(100dvh - 52px); display: flex; flex-direction: column; }
-.rec-screen h1 { margin: 28px 0 18px; }
+.rec-screen h1 { margin: 24px 0 16px; }
 .cooks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .cook {
-  position: relative; flex-direction: column; gap: 12px; min-height: 150px; padding: 18px 12px; border-radius: var(--r-lg);
+  position: relative; flex-direction: column; gap: 10px; min-height: 132px; padding: 16px 12px; border-radius: var(--r-lg);
   background: var(--glass); color: var(--on-night); border: 1.5px solid var(--glass-line); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   font-size: 18px; line-height: 1.2;
 }
+.cook:last-child:nth-child(odd) { grid-column: 1 / -1; flex-direction: row; min-height: 84px; }
+.cook .av svg { width: 28px; height: 28px; stroke-width: 2.4; }
 .cook .av { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 26px; font-weight: 800; color: #fff; object-fit: cover; box-shadow: 0 0 0 3px rgba(255,255,255,.14); }
 .cook[aria-pressed=true] { background: rgba(255, 181, 71, .14); border-color: var(--saffron); box-shadow: 0 0 0 4px rgba(255, 181, 71, .18), 0 12px 40px rgba(255, 138, 61, .25); }
 .cook .tick { position: absolute; top: 12px; right: 12px; width: 28px; height: 28px; border-radius: 50%; background: var(--saffron); color: #2a0f05; display: none; place-items: center; }
 .cook .tick svg { width: 16px; height: 16px; stroke-width: 3; }
 .cook[aria-pressed=true] .tick { display: grid; }
 
-.orb-wrap { flex: 1; display: grid; place-items: center; align-content: center; gap: 26px; padding: 32px 0 8px; text-align: center; }
+.orb-wrap { flex: 1; display: grid; place-items: center; align-content: center; gap: 22px; padding: 26px 0 8px; text-align: center; }
 .orb {
-  position: relative; width: min(62vw, 248px); aspect-ratio: 1; border-radius: 50%; padding: 0;
+  position: relative; width: min(54vw, 224px); aspect-ratio: 1; border-radius: 50%; padding: 0;
   background: radial-gradient(circle at 32% 28%, #ffe1a6 0%, #ffb547 28%, #ff6a3d 62%, #c83a3a 100%);
   color: #2a0f05; box-shadow: 0 0 0 14px rgba(255, 138, 61, .10), 0 0 0 28px rgba(255, 138, 61, .05), 0 24px 80px rgba(255, 106, 61, .55);
   flex-direction: column; gap: 8px;
@@ -208,7 +210,7 @@ details textarea { margin-top: 8px; min-height: 160px; }
 .cover h1 { font: 700 30pt/1.15 "Noto Serif Tamil", serif; color: #fff6e3; letter-spacing: 0; margin-top: 2mm; }
 .cover .en-title { font: italic 500 17pt/1.2 var(--display); color: var(--gold-lt); margin-top: 3mm; }
 .cover .sub { font: 9pt/1.5 var(--serif); color: rgba(247, 236, 214, .82); max-width: 90mm; margin: 4mm auto 0; }
-.cover .names { margin-bottom: 9mm; font: 600 10.5pt "Noto Serif Tamil", serif; color: #fff6e3; display: flex; align-items: center; gap: 4mm; }
+.cover .names { margin-bottom: 9mm; font: 600 10pt "Noto Serif Tamil", serif; color: #fff6e3; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 3mm; }
 .cover .names i { width: 1.6mm; height: 1.6mm; background: var(--gold); transform: rotate(45deg); display: inline-block; }
 
 /* title, dedication and chapter pages */

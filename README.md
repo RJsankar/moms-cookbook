@@ -1,7 +1,7 @@
-# அம்மாவின் சமையல் · Mom's cookbook (MVP)
+# நம்ம வீட்டு சமையல் · Our Family Kitchen
 
-A phone web page where the moms record recipes by voice, and RJ turns them into a printed A5 book
-with a QR code on every recipe that plays her voice.
+A phone web page where the family (Rani, Chitra, RJ, Raj and guests) record recipes by voice, and RJ turns them
+into a printed A5 book with a QR code on every recipe that plays the original recording.
 
 ## Screens
 - **Record** (opens by default): tap your name, tap the big red button, speak, tap Done. Saved. That's all the moms see.

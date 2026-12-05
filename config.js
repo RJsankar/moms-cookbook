@@ -1,16 +1,20 @@
 // Settings for the family cookbook. Edit this file only; the rest of the app reads from it.
 window.COOKBOOK_CONFIG = {
-  // The two cooks. "ta" is shown in Tamil script, "en" underneath in English.
+  // Everyone who records. Ids stay fixed once recipes exist (rani and chitra keep their old ids).
+  // "en" is shown in the app; "ta" is used in the printed book.
   // Optional: add photo: "photos/rj-amma.jpg" (a file next to index.html) so each mom can tap her own face.
   cooks: [
-    { id: "rj-amma", ta: "RJ அம்மா", en: "RJ's Amma", colour: "#b5452b" },
-    { id: "raj-amma", ta: "Raj அம்மா", en: "Raj's Amma", colour: "#2f6b4f" }
+    { id: "rj-amma", ta: "ராணி", en: "Rani", colour: "#b5452b" },
+    { id: "raj-amma", ta: "சித்ரா", en: "Chitra", colour: "#2f6b4f" },
+    { id: "rj", ta: "RJ", en: "RJ", colour: "#7a2e5c" },
+    { id: "raj", ta: "Raj", en: "Raj", colour: "#2d5b8a" },
+    { id: "guest", ta: "விருந்தினர்", en: "Guest", colour: "#8a6a2d", guest: true }
   ],
 
-  appName: "Amma's Kitchen",
-  bookTitle: "அம்மாவின் சமையல்",
-  bookTitleEn: "Amma's Kitchen",
-  bookSubtitle: "Recipes in our mothers' own words and voices",
+  appName: "Our Family Kitchen",
+  bookTitle: "நம்ம வீட்டு சமையல்",
+  bookTitleEn: "Our Family Kitchen",
+  bookSubtitle: "Recipes from our family, in our own words and voices",
   // Printed on its own page after the title page. Change it to your own words.
   bookDedication: "For our children, and theirs, so the taste of home never gets lost.",
 
