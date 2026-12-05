@@ -134,13 +134,21 @@
 
     async pendingCount() { return ONLINE ? (await local.all()).length : 0; },
 
+    // Never hides recordings still on this phone, even when online storage can't be reached.
     async list() {
       const mine = await local.all();
-      const theirs = ONLINE ? await remote.all() : [];
-      return [...theirs, ...mine].sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
+      let theirs = [], error = "";
+      if (ONLINE) { try { theirs = await remote.all(); } catch (e) { error = e.message || "network error"; } }
+      const all = [...theirs, ...mine].sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
+      all.error = error;
+      return all;
     },
 
-    async get(id) { return (await local.get(id)) || (ONLINE ? await remote.get(id) : null); },
+    async get(id) {
+      const mine = await local.get(id);
+      if (mine || !ONLINE) return mine || null;
+      return remote.get(id);
+    },
 
     async update(rec) {
       if (!rec.synced) { await local.put(rec); if (ONLINE) { try { await syncOne(rec); } catch (e) {} } return; }

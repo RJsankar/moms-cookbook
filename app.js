@@ -74,12 +74,19 @@ function pickMime() {
 }
 
 async function startRecording() {
+  if (rec || startRecording.busy) return;
+  startRecording.busy = true;
+  const b = $("recBtn"); if (b) b.disabled = true;
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
   } catch (e) {
-    return viewRecord("Please allow the microphone, then tap the orange button again.");
+    startRecording.busy = false;
+    return viewRecord(e && e.name === "NotAllowedError"
+      ? "The microphone is blocked. Tap the lock icon next to the web address, allow the microphone, then try again."
+      : "Couldn't start the microphone. Please try again.");
   }
+  startRecording.busy = false;
   const mime = pickMime();
   const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
   rec = { stream, mr, chunks: [], start: Date.now(), finals: [], partial: "", sr: null, on: true };
@@ -103,6 +110,7 @@ async function startRecording() {
   // live waveform, so the cook can see it is listening
   try {
     const ac = new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === "suspended") ac.resume().catch(() => {});
     const an = ac.createAnalyser(); an.fftSize = 128; an.smoothingTimeConstant = .7;
     ac.createMediaStreamSource(stream).connect(an);
     const buf = new Uint8Array(an.frequencyBinCount), bars = [...$("wave").children];
@@ -165,7 +173,7 @@ async function stopRecording() {
 }
 
 // Listen back before anything is stored. Nothing is saved or uploaded until "Save it".
-let take = null;
+let take = null, editDirty = false, lastHash = location.hash;
 function viewTake(t) {
   theme(true);
   take = t;
@@ -182,6 +190,7 @@ function viewTake(t) {
         <button type="button" class="btn-grad" id="keep">${I("check")}Save it</button>
         <button type="button" class="btn-glass" id="redo">${I("redo")}Record again</button>
       </div>
+      <button type="button" class="admin-link" id="toss" style="background:none;min-height:44px">Throw this one away</button>
       <p id="takeMsg" class="note" hidden></p>
     </section>`;
   const a = $("back"), l = $("listen");
@@ -189,6 +198,7 @@ function viewTake(t) {
   a.onplay = () => l.innerHTML = I("pause") + "<span>Pause</span>";
   a.onpause = a.onended = () => l.innerHTML = I("play") + "<span>Listen</span>";
   $("redo").onclick = () => { a.pause(); take = null; URL.revokeObjectURL(url); startRecording(); };
+  $("toss").onclick = () => { a.pause(); take = null; URL.revokeObjectURL(url); viewRecord(); };
   $("keep").onclick = async () => {
     a.pause();
     $("keep").disabled = $("redo").disabled = true;
@@ -203,7 +213,7 @@ function viewTake(t) {
   };
 }
 // Leaving mid-recording or with an unsaved take asks first.
-window.addEventListener("beforeunload", e => { if (rec || take) { e.preventDefault(); e.returnValue = ""; } });
+window.addEventListener("beforeunload", e => { if (rec || take || editDirty) { e.preventDefault(); e.returnValue = ""; } });
 
 async function viewDone(saved) {
   theme(true);
@@ -232,7 +242,7 @@ async function viewList() {
   theme(false);
   app.innerHTML = `<p class="loading">Loading recipes…</p>`;
   let all, err = "";
-  try { all = await Store.list(); } catch (e) { all = []; err = e.message; }
+  try { all = await Store.list(); err = all.error; } catch (e) { all = []; err = e.message; }
   const thumbs = await Promise.all(all.map(r => Store.mediaUrl(r.photo).catch(() => null)));
   const ready = all.filter(r => r.ready).length;
   app.innerHTML = `
@@ -247,7 +257,7 @@ async function viewList() {
       <div class="stat"><b>${ready}</b><span>In the book</span></div>
     </div>
     ${Store.online ? "" : `<p class="note" style="margin-bottom:14px">Recordings are kept on this device only until online storage is set up.</p>`}
-    ${err ? `<p class="note" style="margin-bottom:14px">Could not reach online storage: ${esc(err)}</p>` : ""}
+    ${err ? `<p class="note" style="margin-bottom:14px">Can't reach online storage right now, so only recordings on this phone are shown. Check the internet and reload.</p>` : ""}
     <div class="list">${all.length ? [...all].reverse().map(r => {
       const c = cookOf(r.cook), th = thumbs[all.indexOf(r)];
       return `<a class="row-card" href="#edit-${esc(r.id)}">
@@ -260,7 +270,9 @@ async function viewList() {
 async function viewEdit(id) {
   theme(false);
   app.innerHTML = `<p class="loading">Loading…</p>`;
-  const r = await Store.get(id);
+  let r = null, getErr = false;
+  try { r = await Store.get(id); } catch (e) { getErr = true; }
+  if (getErr) { app.innerHTML = `<div class="empty"><p><b>Can't reach online storage</b></p><p>Check the internet, then reload this page.</p><p style="margin-top:12px"><a href="#recipes">Back to all recipes</a></p></div>`; return; }
   if (!r) { app.innerHTML = `<div class="empty"><p><b>Recipe not found</b></p><p><a href="#recipes">Back to all recipes</a></p></div>`; return; }
   const audio = await Store.mediaUrl(r.audio), photo = await Store.mediaUrl(r.photo);
   const c = cookOf(r.cook);
@@ -331,6 +343,8 @@ async function viewEdit(id) {
 
     <div class="savebar"><button type="button" class="btn-grad" id="save">Save changes</button><span id="saved" class="status" role="status"></span></div>`;
 
+  editDirty = false;
+  app.querySelectorAll("#tr, #ti, #ck, #ing, #st, #rd").forEach(el => el.addEventListener("input", () => { editDirty = true; $("saved").textContent = "Not saved"; }));
   const gather = () => Object.assign(r, { transcript: $("tr").value, title: $("ti").value.trim(), cook: $("ck").value,
     ingredients: $("ing").value, steps: $("st").value, ready: $("rd").checked });
   const fillFrom = text => {
@@ -339,6 +353,7 @@ async function viewEdit(id) {
     if (got.title) $("ti").value = got.title;
     if (got.ingredients.length) $("ing").value = got.ingredients.join("\n");
     if (got.steps.length) $("st").value = got.steps.join("\n");
+    editDirty = true; $("saved").textContent = "Not saved";
     $("aiMsg").textContent = `Filled: ${got.ingredients.length} ingredients, ${got.steps.length} steps. Check them, then Save.`;
     $("ti").scrollIntoView({ behavior: "smooth", block: "center" });
     return true;
@@ -358,7 +373,7 @@ async function viewEdit(id) {
   $("applyBtn").onclick = () => fillFrom($("aiOut").value);
   $("save").onclick = async () => {
     $("save").disabled = true; $("saved").textContent = "Saving…";
-    try { await Store.update(gather()); $("saved").textContent = "Saved"; }
+    try { await Store.update(gather()); editDirty = false; $("saved").textContent = "Saved"; }
     catch (e) { $("saved").textContent = "Not saved: " + e.message; }
     $("save").disabled = false;
   };
@@ -372,7 +387,7 @@ async function viewEdit(id) {
     $("confirm").innerHTML = `<div class="confirm"><p><b>Delete "${esc(r.title || "this recipe")}"?</b> Its recording goes too. This can't be undone.</p>
       <div class="btnrow"><button type="button" class="btn-danger btn-sm" id="yes">Yes, delete</button><button type="button" class="btn-line btn-sm" id="no">Keep it</button></div></div>`;
     $("no").onclick = () => $("confirm").innerHTML = "";
-    $("yes").onclick = async () => { await Store.remove(r); location.hash = "#recipes"; };
+    $("yes").onclick = async () => { await Store.remove(r); editDirty = false; location.hash = "#recipes"; };
   };
 }
 
@@ -562,8 +577,9 @@ document.addEventListener("loadedmetadata", e => {
 // ================= routing =================
 function route() {
   if (rec) return; // never leave a recording half-done
-  if (take && !confirm("You have a recording that isn't saved. Leave without saving it?")) { history.replaceState(null, "", "#record"); return; }
-  take = null;
+  if (take && !confirm("You have a recording that isn't saved. Leave without saving it?")) { history.replaceState(null, "", lastHash || "#record"); return; }
+  if (editDirty && !confirm("You have changes that aren't saved. Leave without saving them?")) { history.replaceState(null, "", lastHash); return; }
+  take = null; editDirty = false; lastHash = location.hash;
   const h = location.hash.slice(1);
   window.scrollTo(0, 0);
   if (h === "recipes") return viewList();
@@ -573,5 +589,6 @@ function route() {
   viewRecord();
 }
 window.addEventListener("hashchange", route);
+window.addEventListener("online", () => Store.syncPending().catch(() => {}));
 route();
 }
