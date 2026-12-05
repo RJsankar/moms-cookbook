@@ -159,14 +159,51 @@ async function stopRecording() {
   rec = null;
   if ((Date.now() - r.start) / 1000 < 2) return viewRecord("That was very short. Please try again.");
 
-  app.innerHTML = `<p class="loading">Saving…</p>`;
   const blob = new Blob(r.chunks, { type: r.mr.mimeType || "audio/webm" });
   const transcript = (r.finals.join("\n") + (r.partial ? "\n" + r.partial : "")).trim();
-  let saved;
-  try { saved = await Store.saveRecording({ cook: store("cook"), blob, transcript }); }
-  catch (e) { return viewRecord("Could not save: " + e.message); }
-  viewDone(saved);
+  viewTake({ blob, transcript, secs: (Date.now() - r.start) / 1000 });
 }
+
+// Listen back before anything is stored. Nothing is saved or uploaded until "Save it".
+let take = null;
+function viewTake(t) {
+  theme(true);
+  take = t;
+  const url = URL.createObjectURL(t.blob);
+  app.innerHTML = `
+    <section class="done">
+      <p class="pill" style="background:rgba(255,181,71,.16);color:#ffd9a0">Not saved yet</p>
+      <h1>How was that?</h1>
+      <p class="soft">Listen if you like, then save it or record it again.</p>
+      <p class="timer" style="font-size:44px;margin:6px 0 0">${mmss(t.secs)}</p>
+      <audio id="back" src="${url}" preload="metadata"></audio>
+      <div class="actions">
+        <button type="button" class="btn-glass" id="listen">${I("play")}<span>Listen</span></button>
+        <button type="button" class="btn-grad" id="keep">${I("check")}Save it</button>
+        <button type="button" class="btn-glass" id="redo">${I("redo")}Record again</button>
+      </div>
+      <p id="takeMsg" class="note" hidden></p>
+    </section>`;
+  const a = $("back"), l = $("listen");
+  l.onclick = () => { a.paused ? a.play().catch(() => {}) : a.pause(); };
+  a.onplay = () => l.innerHTML = I("pause") + "<span>Pause</span>";
+  a.onpause = a.onended = () => l.innerHTML = I("play") + "<span>Listen</span>";
+  $("redo").onclick = () => { a.pause(); take = null; URL.revokeObjectURL(url); startRecording(); };
+  $("keep").onclick = async () => {
+    a.pause();
+    $("keep").disabled = $("redo").disabled = true;
+    $("keep").innerHTML = "Saving…";
+    try {
+      const saved = await Store.saveRecording({ cook: store("cook"), blob: t.blob, transcript: t.transcript });
+      take = null; URL.revokeObjectURL(url); viewDone(saved);
+    } catch (e) {
+      $("takeMsg").hidden = false; $("takeMsg").textContent = "Could not save: " + e.message + ". Please try Save again.";
+      $("keep").disabled = $("redo").disabled = false; $("keep").innerHTML = I("check") + "Save it";
+    }
+  };
+}
+// Leaving mid-recording or with an unsaved take asks first.
+window.addEventListener("beforeunload", e => { if (rec || take) { e.preventDefault(); e.returnValue = ""; } });
 
 async function viewDone(saved) {
   theme(true);
@@ -175,7 +212,7 @@ async function viewDone(saved) {
     <section class="done">
       <div class="badge-ok"><svg viewBox="0 0 24 24" aria-hidden="true">${P.check}</svg></div>
       <h1>Saved. Thank you!</h1>
-      <p class="soft">Your recipe is safe.</p>
+      <p class="soft">Your recipe is saved.</p>
       ${waiting ? `<p class="note">It will send itself when the internet is back.</p>` : ""}
       <audio id="back" src="${esc(await Store.mediaUrl(saved.audio))}" preload="metadata"></audio>
       <div class="actions">
@@ -525,6 +562,8 @@ document.addEventListener("loadedmetadata", e => {
 // ================= routing =================
 function route() {
   if (rec) return; // never leave a recording half-done
+  if (take && !confirm("You have a recording that isn't saved. Leave without saving it?")) { history.replaceState(null, "", "#record"); return; }
+  take = null;
   const h = location.hash.slice(1);
   window.scrollTo(0, 0);
   if (h === "recipes") return viewList();

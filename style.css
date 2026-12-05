@@ -111,6 +111,7 @@ button:disabled { opacity: .45; cursor: default; transform: none; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 .actions { display: grid; gap: 12px; width: 100%; max-width: 360px; margin-top: 18px; }
 .actions button { min-height: 68px; font-size: 19px; }
+.actions #keep { min-height: 76px; font-size: 21px; }
 .note { padding: 12px 16px; border-radius: var(--r-sm); background: rgba(255, 181, 71, .14); border: 1px solid rgba(255, 181, 71, .4); color: inherit; font-size: 15px; }
 body:not(.night) .note { background: #fff4e0; border-color: #ffd89a; color: #6b4300; }
 .admin-link { display: block; text-align: center; margin-top: 22px; padding: 12px; color: var(--on-night-soft); font-size: 14px; text-decoration: none; opacity: .8; }
