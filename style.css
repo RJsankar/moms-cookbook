@@ -164,6 +164,12 @@ audio { width: 100%; height: 48px; }
 .savebar { position: sticky; bottom: 0; margin: 0 -20px; padding: 18px 20px max(14px, env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--paper) 72%, rgba(250, 246, 242, 0)); display: flex; align-items: center; gap: 12px; z-index: 5; }
 .savebar button { flex: 1; }
 .savebar .status { font-size: 14px; color: var(--ink-soft); }
+.card.ai { background: linear-gradient(180deg, #fff7ec, #fff); border: 1.5px solid #ffd9b0; }
+.steps3 { margin: 0 0 6px; padding-left: 1.2em; font-size: 15px; color: var(--ink); }
+.steps3 li { margin-bottom: 6px; }
+details { margin-top: 12px; }
+details summary { cursor: pointer; font-weight: 700; font-size: 14px; color: var(--ink-soft); min-height: 44px; display: flex; align-items: center; }
+details textarea { margin-top: 8px; min-height: 160px; }
 .confirm { margin-top: 12px; padding: 16px; border-radius: var(--r-md); background: #fdecea; }
 .confirm .btnrow { margin-top: 12px; }
 

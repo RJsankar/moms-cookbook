@@ -29,6 +29,8 @@ const P = {
   download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
   printer: '<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
   trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  spark: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 17v4"/><path d="M17 19h4"/>',
+  clip: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
   redo: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>'
 };
 const I = (n, cls = "i") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
@@ -241,8 +243,25 @@ async function viewEdit(id) {
     <div class="card">
       <h2>${I("text")}What the phone heard</h2>
       <textarea id="tr" aria-label="Transcript">${esc(r.transcript)}</textarea>
-      <p class="help">${r.transcript ? "A rough draft. Use it to fill the recipe below." : "The phone didn't catch any words. Listen to the recording and type the recipe below."}</p>
-      <div class="btnrow"><button type="button" class="btn-line btn-sm" id="fill">Copy into steps</button></div>
+      <p class="help">${r.transcript ? "A rough draft from the phone. Fix any words you like, then let Claude tidy it into a recipe." : "The phone didn't catch any words. Listen to the recording and type what she says here, roughly is fine."}</p>
+    </div>
+
+    <div class="card ai">
+      <h2>${I("spark")}Clean up with Claude</h2>
+      <ol class="steps3">
+        <li><b>Open Claude.</b> It opens in a new tab with her words and the instructions already filled in. Press send.</li>
+        <li><b>Copy Claude's whole answer.</b></li>
+        <li><b>Fill the recipe.</b> Tap the button below. Check it, then Save.</li>
+      </ol>
+      <div class="btnrow">
+        <button type="button" class="btn-grad btn-sm" id="ask">${I("spark")}Open Claude</button>
+        <button type="button" class="btn-line btn-sm" id="pasteBtn">${I("clip")}Fill from Claude's answer</button>
+      </div>
+      <p class="help" id="aiMsg" role="status"></p>
+      <details id="manual"><summary>Paste the answer by hand instead</summary>
+        <textarea id="aiOut" aria-label="Claude's answer" placeholder="TITLE: ...&#10;INGREDIENTS:&#10;- ...&#10;STEPS:&#10;1. ..."></textarea>
+        <div class="btnrow"><button type="button" class="btn-line btn-sm" id="applyBtn">Fill the recipe</button></div>
+      </details>
     </div>
 
     <div class="card">
@@ -276,10 +295,29 @@ async function viewEdit(id) {
 
   const gather = () => Object.assign(r, { transcript: $("tr").value, title: $("ti").value.trim(), cook: $("ck").value,
     ingredients: $("ing").value, steps: $("st").value, ready: $("rd").checked });
-  $("fill").onclick = () => {
-    const parts = $("tr").value.split(/(?<=[.?!।])\s+|\n+/).map(s => s.trim()).filter(Boolean);
-    $("st").value = ($("st").value.trim() ? $("st").value.trim() + "\n" : "") + parts.join("\n");
+  const fillFrom = text => {
+    const got = parseRecipe(text);
+    if (!got) { $("aiMsg").textContent = "That doesn't look like Claude's recipe answer. Copy the whole reply, starting from TITLE."; return false; }
+    if (got.title) $("ti").value = got.title;
+    if (got.ingredients.length) $("ing").value = got.ingredients.join("\n");
+    if (got.steps.length) $("st").value = got.steps.join("\n");
+    $("aiMsg").textContent = `Filled: ${got.ingredients.length} ingredients, ${got.steps.length} steps. Check them, then Save.`;
+    $("ti").scrollIntoView({ behavior: "smooth", block: "center" });
+    return true;
   };
+  $("ask").onclick = () => {
+    const prompt = claudePrompt(cookOf($("ck").value), $("tr").value);
+    if (!$("tr").value.trim()) { $("aiMsg").textContent = "There are no words to clean up yet. Type roughly what she says first."; return; }
+    try { navigator.clipboard.writeText(prompt).catch(() => {}); } catch (e) {}
+    window.open("https://claude.ai/new?q=" + encodeURIComponent(prompt), "_blank", "noopener");
+    $("aiMsg").textContent = "Claude opened in a new tab (the prompt is also copied, in case the box is empty). Come back here when it has answered.";
+  };
+  $("pasteBtn").onclick = async () => {
+    try { const t = await navigator.clipboard.readText(); if (fillFrom(t)) return; }
+    catch (e) { $("aiMsg").textContent = "Your browser didn't let me read the clipboard. Paste the answer in the box below instead."; }
+    $("manual").open = true;
+  };
+  $("applyBtn").onclick = () => fillFrom($("aiOut").value);
   $("save").onclick = async () => {
     $("save").disabled = true; $("saved").textContent = "Saving…";
     try { await Store.update(gather()); $("saved").textContent = "Saved"; }
@@ -315,6 +353,46 @@ function shrink(file) {
     img.onerror = () => rej(new Error("could not read photo"));
     img.src = URL.createObjectURL(file);
   });
+}
+
+// The instructions Claude gets. Asks for a fixed plain-text shape that parseRecipe() can read.
+function claudePrompt(cook, transcript) {
+  return `Please turn this voice recording into a recipe for our family cookbook.
+
+The cook is ${cook.en}. She spoke in Tamil mixed with English, and the text below came from a phone's speech recognition, so it has mistakes and missing punctuation.
+
+How to write it:
+- Fix words the phone obviously misheard, using cooking sense.
+- Keep Tamil words in Tamil script and English words in English, the way she said them. Don't translate.
+- Keep her quantities, timings and tips. Don't invent ingredients or steps she didn't mention.
+- Each ingredient on its own line with its quantity, if she gave one.
+- Short, clear steps in her order.
+
+Reply with ONLY this, nothing before or after:
+TITLE: <dish name>
+INGREDIENTS:
+- <ingredient - quantity>
+STEPS:
+1. <step>
+
+Transcript:
+"""
+${transcript.trim()}
+"""`;
+}
+
+// Reads Claude's answer (tolerates markdown bold, headings and bullets).
+function parseRecipe(text) {
+  const t = String(text || "").replace(/\r/g, "").replace(/\*\*/g, "").replace(/^#+\s*/gm, "");
+  const m = t.match(/TITLE\s*:\s*(.+)/i);
+  const sec = name => {
+    const re = new RegExp("^\\s*" + name + "\\s*:?\\s*$([\\s\\S]*?)(?=^\\s*(?:TITLE|INGREDIENTS|STEPS|METHOD)\\s*:|$(?![\\s\\S]))", "im");
+    const x = t.match(re);
+    return x ? x[1].split("\n").map(l => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim()).filter(Boolean) : [];
+  };
+  const ingredients = sec("INGREDIENTS"), steps = sec("STEPS").length ? sec("STEPS") : sec("METHOD");
+  if (!m && !ingredients.length && !steps.length) return null;
+  return { title: m ? m[1].trim() : "", ingredients, steps };
 }
 
 function qrSvg(text) {
