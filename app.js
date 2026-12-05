@@ -400,36 +400,82 @@ function qrSvg(text) {
   return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
 }
 
+// Kolam: dots on a diamond grid, each wrapped in a turned rounded square, as drawn on thresholds at home.
+function kolam(n = 4) {
+  const pts = [];
+  for (let r = -n; r <= n; r++) for (let c = -n; c <= n; c++) if (Math.abs(r) + Math.abs(c) <= n && (r + c + n) % 2 === 0) pts.push([c, r]);
+  const g = 10, S = (n + 1.6) * g;
+  const loops = pts.map(([x, y]) => `<rect x="${x * g - 6.2}" y="${y * g - 6.2}" width="12.4" height="12.4" rx="4.2" transform="rotate(45 ${x * g} ${y * g})"/>`).join("");
+  const dots = pts.map(([x, y]) => `<circle cx="${x * g}" cy="${y * g}" r="1.1" fill="currentColor" stroke="none"/>`).join("");
+  return `<svg class="kolam" viewBox="${-S} ${-S} ${2 * S} ${2 * S}" fill="none" stroke="currentColor" stroke-width="1.1" aria-hidden="true">
+    <circle r="${S - 2}" stroke-width=".8"/><circle r="${S - 5}" stroke-width=".5" stroke-dasharray="1 3"/>${loops}${dots}</svg>`;
+}
+const ORN = `<svg class="orn" viewBox="0 0 90 30" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M2 15h24M64 15h24"/><rect x="38" y="8" width="14" height="14" rx="4" transform="rotate(45 45 15)"/><rect x="27" y="11" width="8" height="8" rx="2.5" transform="rotate(45 31 15)"/><rect x="55" y="11" width="8" height="8" rx="2.5" transform="rotate(45 59 15)"/><circle cx="45" cy="15" r="1.4" fill="currentColor"/></svg>`;
+const RULE = `<svg viewBox="0 0 30 10" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><rect x="10.5" y="0.5" width="9" height="9" rx="2.8" transform="rotate(45 15 5)"/><circle cx="15" cy="5" r="1.1" fill="currentColor"/><circle cx="4" cy="5" r=".9" fill="currentColor"/><circle cx="26" cy="5" r=".9" fill="currentColor"/></svg>`;
+
 async function viewBook() {
   theme(false);
   app.innerHTML = `<p class="loading">Making the book…</p>`;
   const all = (await Store.list()).filter(r => r.ready);
-  all.sort((a, b) => (a.cook === b.cook ? (a.createdAt < b.createdAt ? -1 : 1) : C.cooks.findIndex(c => c.id === a.cook) - C.cooks.findIndex(c => c.id === b.cook)));
-  const photos = await Promise.all(all.map(r => Store.mediaUrl(r.photo).catch(() => null)));
+  const photos = new Map(await Promise.all(all.map(async r => [r.id, await Store.mediaUrl(r.photo).catch(() => null)])));
   const placeholder = !C.publicUrl || !Store.online;
+  const year = new Date().getFullYear();
+  const names = C.cooks.map(c => esc(c.ta)).join("<i></i>");
+  let folio = 3, chapterNo = 0;
+  const pages = [];
+  for (const c of C.cooks) {
+    const mine = all.filter(r => r.cook === c.id).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
+    if (!mine.length) continue;
+    chapterNo++;
+    pages.push(`<section class="sheet plain chapter">
+      <p class="num">Chapter ${chapterNo}</p>${ORN}
+      <h2>${esc(c.ta)}</h2><p class="en">From ${esc(c.en)}'s kitchen</p>
+      <p class="count">${mine.length} recipe${mine.length === 1 ? "" : "s"}</p></section>`);
+    folio++;
+    for (const r of mine) {
+      folio++;
+      const ing = lines(r.ingredients), st = lines(r.steps), ph = photos.get(r.id);
+      pages.push(`<section class="sheet recipe">
+        <div class="run"><span>${esc(c.ta)}</span><span>${esc(C.appName || "Amma's Kitchen")}</span></div>
+        <div class="head">
+          <div><h2>${esc(r.title || "Untitled")}</h2><div class="rule">${RULE}</div></div>
+          <figure class="voice"><div class="qrbox">${qrSvg(playUrl(r.id))}</div><figcaption>Scan to hear<br>her tell it</figcaption></figure>
+        </div>
+        ${ph ? `<img class="photo" src="${esc(ph)}" alt="">` : ""}
+        <div class="cols ${ing.length && st.length ? "" : "solo"}">
+          ${ing.length ? `<div class="ing"><h3>You will need</h3><ul>${ing.map(l => `<li>${esc(l)}</li>`).join("")}</ul></div>` : ""}
+          ${st.length ? `<div><h3>Method</h3><ol>${st.map(l => `<li>${esc(l)}</li>`).join("")}</ol></div>` : ""}
+        </div>
+        <span class="folio">${folio}</span>
+      </section>`);
+    }
+  }
   app.innerHTML = `
     <div class="book-tools no-print">
       <div class="topbar"><a class="btn btn-line btn-sm" href="#recipes">${I("back")}Recipes</a><span class="grow"></span>
         <button type="button" class="btn-grad btn-sm" id="print">${I("printer")}Save as PDF</button></div>
       <h1>The book</h1>
       ${placeholder ? `<p class="note" style="margin-top:12px">QR codes are placeholders until the cookbook is online. Don't print this version yet.</p>` : ""}
-      <p class="help">${all.length} recipe${all.length === 1 ? "" : "s"} · A5 pages. In the print window pick "Save as PDF", paper A5, and turn on "Background graphics".</p>
+      <p class="help">${all.length} recipe${all.length === 1 ? "" : "s"} · A5 pages. In the print window pick "Save as PDF", paper A5, margins "Default", and turn on "Background graphics".</p>
     </div>
-    <section class="sheet cover">
-      <h1>${esc(C.bookTitle)}</h1><p>${esc(C.bookSubtitle)}</p>
-      <p class="names">${C.cooks.map(c => esc(c.ta)).join("  ·  ")}</p>
-    </section>
-    ${all.length ? all.map((r, i) => {
-      const c = cookOf(r.cook), ing = lines(r.ingredients), st = lines(r.steps);
-      return `<section class="sheet">
-        <p class="kicker">${esc(c.ta)}</p>
-        <h2>${esc(r.title || "Untitled")}</h2>
-        ${photos[i] ? `<img src="${esc(photos[i])}" alt="">` : ""}
-        ${ing.length ? `<h3>Ingredients · தேவையான பொருட்கள்</h3><ul>${ing.map(l => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
-        ${st.length ? `<h3>Method · செய்முறை</h3><ol>${st.map(l => `<li>${esc(l)}</li>`).join("")}</ol>` : ""}
-        <div class="qr">${qrSvg(playUrl(r.id))}<p><b>Hear her tell it</b><span>Scan with your phone camera to play the recording.</span></p></div>
-      </section>`;
-    }).join("") : `<div class="empty no-print">${I("book")}<p><b>No recipes in the book yet</b></p><p>Open a recipe, check it, and switch on "ready for the book".</p></div>`}`;
+    <div class="book">
+      <section class="sheet cover">
+        <div class="frame"></div>
+        <p class="top">A family cookbook</p>
+        <div class="medal" style="color:var(--gold-lt)">${kolam(4)}</div>
+        <div><h1>${esc(C.bookTitle)}</h1><p class="en-title">${esc(C.bookTitleEn || C.appName || "")}</p><p class="sub">${esc(C.bookSubtitle)}</p></div>
+        <p class="names">${names}</p>
+      </section>
+      <section class="sheet plain titlepage">
+        ${ORN}<h1>${esc(C.bookTitle)}</h1><p class="en-title">${esc(C.bookTitleEn || C.appName || "")}</p>
+        <p class="from">Recipes from the kitchens of</p><p class="names">${C.cooks.map(c => esc(c.ta)).join(" &amp; ")}</p>
+        <p class="yr">${year}</p>
+      </section>
+      <section class="sheet plain dedication">
+        ${ORN}<p>${esc(C.bookDedication || "")}</p>${ORN}
+      </section>
+      ${pages.join("") || `<div class="empty no-print">${I("book")}<p><b>No recipes in the book yet</b></p><p>Open a recipe, check it, and switch on "ready for the book".</p></div>`}
+    </div>`;
   $("print").onclick = () => window.print();
 }
 

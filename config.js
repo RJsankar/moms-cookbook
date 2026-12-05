@@ -9,7 +9,10 @@ window.COOKBOOK_CONFIG = {
 
   appName: "Amma's Kitchen",
   bookTitle: "அம்மாவின் சமையல்",
-  bookSubtitle: "Recipes in our mothers' own voices",
+  bookTitleEn: "Amma's Kitchen",
+  bookSubtitle: "Recipes in our mothers' own words and voices",
+  // Printed on its own page after the title page. Change it to your own words.
+  bookDedication: "For our children, and theirs, so the taste of home never gets lost.",
 
   // The web address where this app is hosted, ending in "/". QR codes in the book point here.
   // Leave empty while trying it out: QR codes then use the address the page was opened from.

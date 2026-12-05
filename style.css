@@ -184,47 +184,94 @@ details textarea { margin-top: 8px; min-height: 160px; }
 .play-orb svg.ring circle { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; }
 .time { font-variant-numeric: tabular-nums; color: var(--on-night-soft); font-weight: 600; }
 
-/* ---------- book ---------- */
+/* ---------- book (print) ----------
+   A5 heritage cookbook: banana-leaf green cover with a gold kolam, paper-white pages,
+   Cormorant Garamond + Noto Serif Tamil for titles, Source Serif 4 for text, turmeric gold and kumkum red accents. */
+.book { --leaf-dk: #173a2c; --gold: #c99a3b; --gold-lt: #e8c87a; --kumkum: #9e2f25; --page: #fffdf8; --tint: #f6efe1; --bink: #2b211c; --bsoft: #6d5d52;
+  --serif: "Source Serif 4", "Noto Serif Tamil", Georgia, serif; --display: "Cormorant Garamond", "Noto Serif Tamil", Georgia, serif; }
 .book-tools { margin-bottom: 18px; }
 .book-tools .help { margin: 12px 0; }
 .sheet {
-  width: 148mm; min-height: 210mm; margin: 0 auto 24px; background: #fff; padding: 15mm 13mm 13mm; border-radius: 6px;
-  box-shadow: 0 2px 4px rgba(0,0,0,.05), 0 16px 40px rgba(29, 20, 17, .10); font-size: 10.5pt; line-height: 1.5;
-  display: flex; flex-direction: column; color: var(--ink);
+  width: 148mm; min-height: 210mm; margin: 0 auto 28px; background: var(--page); padding: 16mm 14mm 14mm;
+  box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 18px 44px rgba(29, 20, 17, .12); font: 9.6pt/1.55 var(--serif); color: var(--bink);
+  display: flex; flex-direction: column; position: relative; overflow: hidden;
 }
-.sheet .kicker { font-size: 8.5pt; font-weight: 700; color: #c2410c; margin-bottom: 4pt; }
-.sheet h2 { font-size: 22pt; font-weight: 800; letter-spacing: -.02em; margin-bottom: 10pt; }
-.sheet img { width: 100%; height: 62mm; object-fit: cover; border-radius: 4mm; margin-bottom: 8pt; }
-.sheet h3 { font-size: 9.5pt; font-weight: 800; margin: 10pt 0 6pt; display: flex; align-items: center; gap: 6pt; }
-.sheet h3::before { content: ""; width: 14pt; height: 3pt; border-radius: 3pt; background: var(--grad); }
-.sheet ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 12pt; }
-.sheet ul li { padding: 3pt 0; border-bottom: .6pt solid var(--line); break-inside: avoid; }
-.sheet ol { list-style: none; margin: 0; padding: 0; counter-reset: s; }
-.sheet ol li { counter-increment: s; position: relative; padding-left: 22pt; margin-bottom: 5pt; break-inside: avoid; }
-.sheet ol li::before { content: counter(s); position: absolute; left: 0; top: 1pt; width: 15pt; height: 15pt; border-radius: 50%; background: #fff1dc; color: #7f4500; font-size: 8pt; font-weight: 800; display: grid; place-items: center; }
-.sheet .qr { margin-top: auto; padding: 8pt; display: flex; gap: 10pt; align-items: center; border-radius: 4mm; background: #faf6f2; break-inside: avoid; }
-.sheet .qr svg { width: 22mm; height: 22mm; flex: none; background: #fff; padding: 1.5mm; border-radius: 2mm; }
-.sheet .qr b { display: block; font-size: 10pt; }
-.sheet .qr span { font-size: 8.5pt; color: var(--ink-soft); }
-.cover { justify-content: flex-end; color: #fff; background: radial-gradient(120% 80% at 20% 10%, #ffb547 0%, transparent 55%), radial-gradient(90% 70% at 90% 40%, #7a2e5c 0%, transparent 60%), radial-gradient(100% 80% at 30% 100%, #ef4f4f 0%, transparent 60%), #2a1410; }
-.cover h1 { font-size: 34pt; font-weight: 800; line-height: 1.05; }
-.cover p { font-size: 12pt; opacity: .92; margin-top: 8pt; }
-.cover .names { margin-top: 18pt; font-size: 10pt; font-weight: 700; opacity: .9; }
-@media (max-width: 600px) { .sheet { width: 100%; min-height: 0; padding: 22px 18px; } .sheet ul { grid-template-columns: 1fr; } .cover { min-height: 420px; } }
+.sheet .folio { position: absolute; bottom: 7mm; left: 0; right: 0; text-align: center; font: italic 9pt var(--display); color: var(--bsoft); }
+.kolam line, .kolam path, .kolam rect, .kolam circle { vector-effect: non-scaling-stroke; }
 
-@page { size: A5; margin: 13mm 12mm 12mm; }
-@page :first { margin: 0; }
+/* cover */
+.cover { background: radial-gradient(120% 90% at 50% 38%, #24573f 0%, var(--leaf-dk) 70%); color: #f7ecd6; padding: 12mm; justify-content: space-between; align-items: center; text-align: center; }
+.cover .frame { position: absolute; inset: 7mm; border: .8pt solid rgba(232, 200, 122, .7); pointer-events: none; }
+.cover .frame::after { content: ""; position: absolute; inset: 1.6mm; border: .4pt solid rgba(232, 200, 122, .45); }
+.cover .top { font: 600 8pt var(--serif); letter-spacing: .32em; text-transform: uppercase; color: var(--gold-lt); margin-top: 8mm; }
+.cover .medal { width: 66mm; height: 66mm; margin-top: 4mm; }
+.cover h1 { font: 700 30pt/1.15 "Noto Serif Tamil", serif; color: #fff6e3; letter-spacing: 0; margin-top: 2mm; }
+.cover .en-title { font: italic 500 17pt/1.2 var(--display); color: var(--gold-lt); margin-top: 3mm; }
+.cover .sub { font: 9pt/1.5 var(--serif); color: rgba(247, 236, 214, .82); max-width: 90mm; margin: 4mm auto 0; }
+.cover .names { margin-bottom: 9mm; font: 600 10.5pt "Noto Serif Tamil", serif; color: #fff6e3; display: flex; align-items: center; gap: 4mm; }
+.cover .names i { width: 1.6mm; height: 1.6mm; background: var(--gold); transform: rotate(45deg); display: inline-block; }
+
+/* title, dedication and chapter pages */
+.plain { justify-content: center; align-items: center; text-align: center; }
+.plain .orn { width: 34mm; height: 12mm; color: var(--gold); }
+.titlepage h1 { font: 700 24pt/1.2 "Noto Serif Tamil", serif; margin: 6mm 0 2mm; letter-spacing: 0; }
+.titlepage .en-title { font: italic 500 16pt var(--display); color: var(--kumkum); }
+.titlepage .from { margin-top: 14mm; font: italic 11pt var(--display); color: var(--bsoft); }
+.titlepage .names { margin-top: 2mm; font: 600 12pt "Noto Serif Tamil", serif; }
+.titlepage .yr { position: absolute; bottom: 16mm; left: 0; right: 0; font: 600 8pt var(--serif); letter-spacing: .3em; color: var(--bsoft); }
+.dedication p { font: italic 500 14pt/1.6 var(--display); max-width: 92mm; color: var(--bink); }
+.dedication .orn { margin: 6mm 0; }
+.chapter { background: var(--tint); }
+.chapter .num { font: italic 500 12pt var(--display); color: var(--kumkum); }
+.chapter h2 { font: 700 26pt/1.2 "Noto Serif Tamil", serif; margin: 4mm 0 2mm; letter-spacing: 0; }
+.chapter .en { font: italic 500 15pt var(--display); color: var(--bsoft); }
+.chapter .count { margin-top: 10mm; font: 600 8pt var(--serif); letter-spacing: .28em; text-transform: uppercase; color: var(--bsoft); }
+
+/* recipe page */
+.recipe .run { display: flex; justify-content: space-between; font: 600 7.2pt var(--serif); letter-spacing: .22em; text-transform: uppercase; color: var(--bsoft); padding-bottom: 2.5mm; border-bottom: .5pt solid #e5d9c4; margin-bottom: 7mm; }
+.recipe .run span:first-child { text-transform: none; letter-spacing: .02em; font: italic 600 9pt var(--display); }
+.recipe h2 { font: 700 21pt/1.18 var(--display); letter-spacing: -.005em; margin: 0; text-wrap: balance; }
+.recipe .rule { display: flex; align-items: center; gap: 2.5mm; margin: 3mm 0 4mm; color: var(--gold); }
+.recipe .rule::before, .recipe .rule::after { content: ""; height: .6pt; background: currentColor; flex: 1; max-width: 18mm; }
+.recipe .rule svg { width: 9mm; height: 3mm; }
+.recipe .photo { width: 100%; height: 58mm; object-fit: cover; display: block; margin-bottom: 5mm; border-radius: 1.5mm; }
+.recipe .cols { display: grid; grid-template-columns: 47mm 1fr; gap: 6mm; align-items: start; }
+.recipe .cols.solo { grid-template-columns: 1fr; }
+.recipe h3 { font: italic 600 12pt var(--display); color: var(--kumkum); margin: 0 0 2.5mm; letter-spacing: 0; }
+.recipe .ing { background: var(--tint); padding: 4mm 4mm 3mm; border-radius: 1.5mm; }
+.recipe .ing ul { list-style: none; margin: 0; padding: 0; font-size: 8.8pt; line-height: 1.45; }
+.recipe .ing li { padding: 1.1mm 0; border-bottom: .4pt dotted #cdbb9c; break-inside: avoid; }
+.recipe .ing li:last-child { border-bottom: 0; }
+.recipe ol { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+.recipe ol li { counter-increment: s; position: relative; padding-left: 8mm; margin-bottom: 2.6mm; break-inside: avoid; }
+.recipe ol li::before { content: counter(s); position: absolute; left: 0; top: -1.2pt; font: 600 15pt/1 var(--display); color: var(--gold); }
+.recipe .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 5mm; }
+.recipe .head > div { flex: 1; }
+.recipe .voice { margin: 0; flex: none; text-align: center; }
+.recipe .voice .qrbox { padding: 1.4mm; border: .6pt solid var(--gold); border-radius: 1.5mm; background: #fff; }
+.recipe .voice svg { width: 17mm; height: 17mm; display: block; }
+.recipe .voice figcaption { margin-top: 1.4mm; font: italic 600 8pt/1.2 var(--display); color: var(--kumkum); }
+@media (max-width: 600px) {
+  .sheet { width: 100%; min-height: 0; padding: 24px 18px 34px; }
+  .cover, .plain { min-height: 520px; }
+  .recipe .cols { grid-template-columns: 1fr; }
+}
+
+@page { size: A5; margin: 14mm 13mm 15mm; @bottom-center { content: counter(page); font: italic 9pt "Cormorant Garamond", Georgia, serif; color: #6d5d52; } }
+@page front { margin: 0; @bottom-center { content: none; } }
 @media print {
   body { background: #fff; }
   main { max-width: none; padding: 0; }
-  .no-print, .aurora { display: none !important; }
-  .sheet { box-shadow: none; border-radius: 0; margin: 0; width: auto; padding: 0; min-height: 0; display: block; break-after: page; }
-  .sheet .qr { margin-top: 12pt; }
-  .sheet img { height: 46mm; }
-  .sheet ul { grid-template-columns: 1fr 1fr; }
+  .no-print, .aurora, .sheet .folio { display: none !important; }
+  .sheet { box-shadow: none; margin: 0; width: auto; padding: 0; min-height: 0; break-after: page; background: none; overflow: visible; }
+  .sheet.cover, .sheet.plain { page: front; width: 148mm; height: 210mm; padding: 14mm; }
+  .sheet.cover { background: radial-gradient(120% 90% at 50% 38%, #24573f 0%, #173a2c 70%); }
+  .sheet.chapter { background: #f6efe1; }
+  .recipe { display: block; }
+  .recipe .photo { height: 44mm; margin-bottom: 4mm; }
+  .recipe .run { margin-bottom: 5mm; }
   .sheet:last-child { break-after: auto; }
-  .sheet.cover { width: 148mm; height: 210mm; padding: 16mm; display: flex; }
-  .cover, .sheet .qr, .sheet ol li::before, .sheet h3::before { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .cover, .chapter, .recipe .ing, .recipe .photo { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 @media (prefers-reduced-motion: reduce) {
   .aurora i, .orb::after, .pill b { animation: none; }
