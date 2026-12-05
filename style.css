@@ -306,10 +306,28 @@ details textarea { margin-top: 8px; min-height: 160px; }
   .recipe .cols { grid-template-columns: 1fr; }
 }
 
+/* on-screen reader: spreads on wide screens, single pages on phones (print ignores this) */
+@media screen {
+  body.bookview main { max-width: none; }
+  body.bookview .book-tools { max-width: 680px; margin-inline: auto; }
+  .book.reading { display: flex; justify-content: center; align-items: stretch; perspective: 2400px; touch-action: pan-y; }
+  .book.reading .sheet { display: none; margin: 0; will-change: transform; }
+  .book.reading .sheet.on { display: flex; backface-visibility: hidden; }
+  .book.reading .sheet.left { box-shadow: 0 18px 44px rgba(29, 20, 17, .14), inset -22px 0 26px -20px rgba(60, 40, 20, .28); border-radius: 3px 0 0 3px; }
+  .book.reading .sheet.right { box-shadow: 0 18px 44px rgba(29, 20, 17, .14), inset 22px 0 26px -20px rgba(60, 40, 20, .28); border-radius: 0 3px 3px 0; }
+  .book.reading .sheet.alone { box-shadow: 0 18px 44px rgba(29, 20, 17, .16); }
+  .reader-nav { display: flex; align-items: center; justify-content: center; gap: var(--s5); margin: var(--s5) 0 var(--s4); }
+  .reader-nav span { min-width: 9em; text-align: center; color: var(--ink-soft); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .reader-nav .icon-btn { border-radius: 50%; width: 56px; min-height: 56px; }
+}
+@media screen and (min-width: 1000px) { .book.reading .sheet { height: 210mm; overflow: hidden; } }
+@media screen and (max-width: 999px) { .book.reading .sheet.on { min-height: 72vh; } }
 @page { size: A5; margin: 14mm 13mm 15mm; @bottom-center { content: counter(page); font: italic 9pt "Cormorant Garamond", Georgia, serif; color: #6d5d52; } }
 @page front { margin: 0; @bottom-center { content: none; } }
 @media print {
   body { background: #fff; }
+  .book { zoom: 1 !important; }
+  .reader-nav { display: none !important; }
   main { max-width: none; padding: 0; }
   .no-print, .aurora, .pg-btn, .sheet .folio { display: none !important; }
   .sheet { box-shadow: none; margin: 0; width: auto; padding: 0; min-height: 0; break-after: page; background: none; overflow: visible; }
@@ -339,10 +357,14 @@ details textarea { margin-top: 8px; min-height: 160px; }
     var(--side) repeat-y left top / var(--sidew) auto,
     var(--side) repeat-y right top / var(--sidew) auto,
     #fffaf1;
-  padding: calc(var(--bandh) + 6mm) calc(var(--sidew) + 8mm) calc(var(--bandh) + 9mm);
+  padding: calc(var(--bandh) + 6mm) calc(var(--sidew) + 13mm) calc(var(--bandh) + 9mm);
 }
 .sheet[class*=" t-"] .folio { bottom: calc(var(--bandh) + 2.5mm); }
 .sheet[class*=" t-"] .pg-btn { bottom: calc(var(--bandh) + 3mm); right: calc(var(--sidew) + 4mm); }
+/* RJ approved (2026-12-05): border along the top and bottom only, lighter (10mm), no side strips */
+.sheet[class*=" t-"] { --bandh: 10mm; --sidew: 0mm; --side: none; }
+/* Chitra and RJ: new designs awaiting RJ's approval, plain page until then */
+.sheet.t-checks, .sheet.t-kandangi { --band: none; --bandb: none; }
 .recipe[class*=" t-"] h2 { font-family: "Noto Serif Tamil", var(--display); font-weight: 700; font-size: 20pt; }
 .recipe[class*=" t-"] .run { border-bottom-color: var(--line2); }
 .recipe[class*=" t-"] .ing { border: .8pt solid var(--line2); }
@@ -388,7 +410,7 @@ details textarea { margin-top: 8px; min-height: 160px; }
 }
 @page framed { margin: 0; @bottom-center { content: none; } }
 @media print {
-  .sheet.recipe[class*=" t-"], .sheet.chapter[class*=" t-"] { page: framed; width: 148mm; min-height: 209.6mm; padding: calc(var(--bandh) + 6mm) calc(var(--sidew) + 8mm) calc(var(--bandh) + 9mm); }
+  .sheet.recipe[class*=" t-"], .sheet.chapter[class*=" t-"] { page: framed; width: 148mm; min-height: 209.6mm; padding: calc(var(--bandh) + 6mm) calc(var(--sidew) + 13mm) calc(var(--bandh) + 9mm); }
   .sheet[class*=" t-"] { background:
     var(--band) repeat-x left top / auto var(--bandh), var(--bandb) repeat-x left bottom / auto var(--bandh),
     var(--side) repeat-y left top / var(--sidew) auto, var(--side) repeat-y right top / var(--sidew) auto, #fffaf1 !important;

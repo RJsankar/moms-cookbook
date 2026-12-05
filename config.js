@@ -13,6 +13,8 @@ window.COOKBOOK_CONFIG = {
   ],
 
   appName: "Kitchen Stories",
+  // true = the on-screen book shows two-page spreads with a page-turn (print is unaffected)
+  flipBook: false,
   bookTitle: "சமையல் கதைகள்",
   bookTitleEn: "Kitchen Stories",
   bookSubtitle: "Recipes from our family, in our own words and voices",

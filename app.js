@@ -9,7 +9,7 @@ const baseUrl = () => C.publicUrl || location.href.split("#")[0];
 const playUrl = id => baseUrl() + "#play-" + id;
 const store = (k, v) => { try { v === undefined ? (v = localStorage.getItem(k)) : localStorage.setItem(k, v); } catch (e) {} return v; };
 const mmss = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
-const theme = night => document.body.classList.toggle("night", night);
+const theme = night => { document.body.classList.toggle("night", night); document.body.classList.remove("bookview"); };
 const $ = id => document.getElementById(id);
 
 // Lucide-style line icons, one stroke weight
@@ -594,6 +594,72 @@ async function viewBook(only) {
       ${pages.join("") || `<div class="empty no-print">${I("book")}<p><b>No recipes in the book yet</b></p><p>Open a recipe, check it, and switch on "ready for the book".</p></div>`}
     </div>`;
   $("print").onclick = () => window.print();
+  if (!only && pages.length && C.flipBook) bookReader(app.querySelector(".book"));
+}
+
+// On screen the book reads like a real one: two-page spreads on wide screens, one page on phones,
+// with a small page-turn. Print ignores all of this and prints every page in order.
+function bookReader(book) {
+  const sheets = [...book.querySelectorAll(".sheet")];
+  const nav = document.createElement("div");
+  nav.className = "reader-nav no-print";
+  nav.innerHTML = `<button type="button" class="btn-line icon-btn" id="pgPrev" aria-label="Previous page">${I("back")}</button>
+    <span id="pgNo" aria-live="polite"></span>
+    <button type="button" class="btn-line icon-btn" id="pgNext" aria-label="Next page">${I("chev")}</button>`;
+  book.after(nav);
+  document.body.classList.add("bookview");
+  book.classList.add("reading");
+  const wideQ = matchMedia("(min-width: 1000px)"), still = matchMedia("(prefers-reduced-motion: reduce)");
+  let spreads = [], at = 0, busy = false;
+  const build = () => {
+    spreads = wideQ.matches ? [[0], ...Array.from({ length: Math.ceil((sheets.length - 1) / 2) }, (_, i) => sheets.slice(1 + 2 * i, 3 + 2 * i).map((_, k) => 1 + 2 * i + k))] : sheets.map((_, i) => [i]);
+  };
+  const fit = () => {
+    if (!wideQ.matches) return book.style.removeProperty("zoom");
+    const pw = sheets[0].offsetWidth || 560, ph = 210 / 148 * pw;
+    const top = book.getBoundingClientRect().top + scrollY;
+    book.style.zoom = Math.min(1, (innerWidth - 64) / (2 * pw), Math.max(innerHeight - top - 110, 420) / ph).toFixed(3);
+  };
+  const paint = () => {
+    const sp = spreads[at];
+    sheets.forEach((s, i) => { s.classList.toggle("on", sp.includes(i)); s.classList.remove("left", "right", "alone"); });
+    if (sp.length === 2) { sheets[sp[0]].classList.add("left"); sheets[sp[1]].classList.add("right"); } else sheets[sp[0]].classList.add("alone");
+    const n = sp.map(i => i + 1);
+    $("pgNo").textContent = (n.length > 1 ? `Pages ${n[0]}–${n[1]}` : `Page ${n[0]}`) + ` of ${sheets.length}`;
+    $("pgPrev").disabled = at === 0; $("pgNext").disabled = at === spreads.length - 1;
+  };
+  const go = dir => {
+    const to = at + dir;
+    if (busy || to < 0 || to >= spreads.length) return;
+    const out = spreads[at].map(i => sheets[i]);
+    const swap = () => { at = to; paint(); if (!wideQ.matches) book.scrollIntoView({ block: "start" }); };
+    if (still.matches || !out[0].animate) return swap();
+    busy = true;
+    // the page lifts away from the spine, then the next one settles in
+    const turner = dir > 0 ? out[out.length - 1] : out[0];
+    const origin = wideQ.matches ? (dir > 0 ? "left center" : "right center") : (dir > 0 ? "left center" : "right center");
+    turner.style.transformOrigin = origin;
+    turner.animate([{ transform: "rotateY(0)", filter: "brightness(1)" }, { transform: `rotateY(${dir > 0 ? -88 : 88}deg)`, filter: "brightness(.8)" }],
+      { duration: 260, easing: "cubic-bezier(.5,0,.75,0)" }).finished.then(() => {
+      turner.style.transformOrigin = "";
+      swap();
+      const inc = spreads[at].map(i => sheets[i]), lands = dir > 0 ? inc[0] : inc[inc.length - 1];
+      lands.style.transformOrigin = dir > 0 ? "right center" : "left center";
+      if (!wideQ.matches) lands.style.transformOrigin = dir > 0 ? "left center" : "right center";
+      return lands.animate([{ transform: `rotateY(${dir > 0 ? 88 : -88}deg)`, filter: "brightness(.8)" }, { transform: "rotateY(0)", filter: "brightness(1)" }],
+        { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)" }).finished.then(() => { lands.style.transformOrigin = ""; });
+    }).finally(() => { busy = false; });
+  };
+  $("pgPrev").onclick = () => go(-1);
+  $("pgNext").onclick = () => go(1);
+  const key = e => { if (!document.body.contains(book)) return removeEventListener("keydown", key); if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); };
+  addEventListener("keydown", key);
+  let x0 = null;
+  book.addEventListener("pointerdown", e => { x0 = e.clientX; });
+  book.addEventListener("pointerup", e => { if (x0 === null) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); });
+  const re = () => { if (!document.body.contains(book)) return; const cur = spreads[at][0]; build(); at = Math.max(0, spreads.findIndex(sp => sp.includes(cur))); fit(); paint(); };
+  wideQ.addEventListener("change", re); addEventListener("resize", fit);
+  build(); fit(); paint();
 }
 
 async function viewPlay(id) {
