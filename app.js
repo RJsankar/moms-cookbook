@@ -47,19 +47,16 @@ function viewRecord(note) {
   const c = C.cooks.find(x => x.id === store("cook"));
   app.innerHTML = `
     <section class="rec-screen home">
-      <div class="topline">${brand()}<a class="mini" href="#recipes">Review</a></div>
-      <div class="hello">
-        <p>${c ? "Hello," : "Welcome"}</p>
-        <button type="button" class="who-chip${c ? "" : " none"}" id="who" aria-label="${c ? "Cooking: " + esc(c.en) + ". Tap to change" : "Choose who's cooking"}">
-          ${c ? avatar(c) + `<span>${esc(c.en)}</span>` : `<span>Choose who's cooking</span>`}${I("chev", "i chev")}
-        </button>
-      </div>
+      <div class="topline">${brand()}<a class="btn mini" href="#recipes">${I("list")}Review</a></div>
+      ${c ? `<div class="greet">${avatar(c)}<div class="txt"><span>Hello,</span><b>${esc(c.en)}</b></div>
+        <button type="button" class="change" id="who" aria-label="Not ${esc(c.en)}? Change who is cooking">Change</button></div>`
+          : `<button type="button" class="who-pick" id="who"><span>Who's cooking today?</span>${I("chev")}</button>`}
       ${note ? `<p class="note" style="margin-top:16px">${esc(note)}</p>` : ""}
       <div class="orb-wrap">
         <button type="button" class="orb" id="recBtn" aria-label="Record a recipe">
           ${I("mic")}<span class="lbl">Tap to talk</span>
         </button>
-        <p class="hint">Say the dish name first, then what you need, then how to cook it.</p>
+        <p class="hint">Say the <b>dish name</b>, then <b>what you need</b>, then <b>how to cook it</b>.</p>
       </div>
       <a class="book-card" href="#book">
         <span class="mc">${kolam(2)}</span>
@@ -72,7 +69,7 @@ function viewRecord(note) {
   Store.syncPending().catch(() => {});
   Store.list().then(all => {
     const n = all.filter(r => r.ready).length, el = $("bookCount");
-    if (el) el.textContent = n ? `${n} recipe${n > 1 ? "s" : ""} so far` : "Opens as soon as a recipe is ready";
+    if (el) el.textContent = n ? `${n} recipe${n > 1 ? "s" : ""} so far` : "No recipes yet";
   }).catch(() => {});
 }
 
@@ -128,7 +125,7 @@ async function startRecording() {
     <section class="live-screen">
       <span class="pill" id="pill"><b></b>Recording</span>
       <p class="timer" id="timer" aria-live="off">0:00</p>
-      <p class="soft">Take your time. Speak slowly.</p>
+      <p class="soft">${esc((C.cooks.find(x => x.id === store("cook")) || {}).en || "")}${store("cook") ? ", take" : "Take"} your time. Speak slowly.</p>
       <div class="wave" id="wave" aria-hidden="true">${"<span></span>".repeat(BARS)}</div>
       <p class="caption" id="live"></p>
       <div class="live-actions">
@@ -287,6 +284,7 @@ async function viewDone(saved) {
         <button type="button" class="btn-glass" id="listen">${I("play")}<span>Listen back</span></button>
         <button type="button" class="btn-grad" id="again">${I("mic")}Record another</button>
       </div>
+      <a class="admin-link" href="#record">Back to home</a>
     </section>`;
   const a = $("back"), l = $("listen");
   l.onclick = () => { a.paused ? a.play().catch(() => {}) : a.pause(); };
@@ -305,7 +303,7 @@ async function viewList() {
   const ready = all.filter(r => r.ready).length;
   app.innerHTML = `
     <div class="topbar">
-      <a class="btn btn-line btn-sm" href="#record">${I("back")}Record</a><span class="grow"></span>
+      <a class="btn btn-line btn-sm" href="#record">${I("back")}Home</a><span class="grow"></span>
       <a class="btn btn-grad btn-sm" href="#book">${I("book")}Open book</a>
     </div>
     <h1>Recipes</h1>
@@ -528,7 +526,6 @@ const RULE = `<svg viewBox="0 0 30 10" fill="none" stroke="currentColor" stroke-
 function recipePage(r, c, tpl, folio, ph, single) {
   const ing = lines(r.ingredients), st = lines(r.steps);
   return `<section class="sheet recipe ${tpl}" id="pg-${esc(r.id)}">
-        <div class="band"></div>
         <div class="run"><span>${esc(c.ta)}</span><span>${esc(C.bookTitleEn || C.appName || "")}</span></div>
         <div class="head">
           <div><h2>${esc(r.title || "Untitled")}</h2><div class="rule">${RULE}</div></div>
@@ -563,19 +560,17 @@ async function viewBook(only) {
     const tpl = "t-" + (c.template || "silk");
     if (only) { mine.forEach(r => pages.push(recipePage(r, c, tpl, "", photos.get(r.id), true))); continue; }
     pages.push(`<section class="sheet plain chapter ${tpl}">
-      <div class="band" style="width:100%"></div>
       <div class="mid"><p class="num">Chapter ${chapterNo}</p>${ORN}
       <h2>${esc(c.guest ? "விருந்தினர் சமையல்" : c.ta)}</h2><p class="en">${c.guest ? "From the friends at our table" : "From " + esc(c.en) + "'s kitchen"}</p>
       ${c.motto ? `<p class="motto">${esc(c.motto)}</p>` : ""}
-      <p class="count">${mine.length} recipe${mine.length === 1 ? "" : "s"}</p></div>
-      <div class="band end" style="width:100%"></div></section>`);
+      <p class="count">${mine.length} recipe${mine.length === 1 ? "" : "s"}</p></div></section>`);
     folio++;
     for (const r of mine) { folio++; pages.push(recipePage(r, c, tpl, folio, photos.get(r.id))); }
   }
   app.innerHTML = `
     <div class="book-tools no-print">
       <div class="topbar"><a class="btn btn-line btn-sm" href="${only ? "#edit-" + esc(only) : "#record"}">${I("back")}${only ? "Back to recipe" : "Home"}</a>${only ? "" : `<a class="btn btn-line btn-sm" href="#recipes">Review</a>`}<span class="grow"></span>
-        <button type="button" class="btn-grad btn-sm" id="print">${I("printer")}Save as PDF</button></div>
+        <button type="button" class="btn-grad btn-sm" id="print">${I("printer")}Print / PDF</button></div>
       <h1>${only ? "Just this page" : "The book"}</h1>
       ${placeholder ? `<p class="note" style="margin-top:12px">QR codes are placeholders until the cookbook is online. Don't print this version yet.</p>` : ""}
       <p class="help">${only ? "One A5 page, in its cook's style." : `${all.length} recipe${all.length === 1 ? "" : "s"} · A5 pages.`} In the print window pick "Save as PDF", paper A5, margins "Default", and turn on "Background graphics".</p>
