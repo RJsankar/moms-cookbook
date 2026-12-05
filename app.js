@@ -32,7 +32,8 @@ const P = {
   spark: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 17v4"/><path d="M17 19h4"/>',
   clip: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
   plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
-  redo: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>'
+  redo: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+  chev: '<path d="m9 18 6-6-6-6"/>'
 };
 const I = (n, cls = "i") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
 const brand = () => `<div class="brand"><span class="dot">${I("chef")}</span>${esc(C.appName || "Our Family Kitchen")}</div>`;
@@ -43,28 +44,56 @@ let rec = null; // the recording in progress
 
 function viewRecord(note) {
   theme(true);
-  const chosen = store("cook");
-  const ok = C.cooks.some(c => c.id === chosen);
+  const c = C.cooks.find(x => x.id === store("cook"));
   app.innerHTML = `
-    <section class="rec-screen">
-      ${brand()}
-      <h1>Who's cooking today?</h1>
-      <div class="cooks" role="group" aria-label="Who is cooking">${C.cooks.map(c => `
-        <button type="button" class="cook" data-cook="${esc(c.id)}" aria-pressed="${c.id === chosen}">
-          <span class="tick">${I("check")}</span>${avatar(c)}<span>${esc(c.en)}</span>
-        </button>`).join("")}</div>
+    <section class="rec-screen home">
+      <div class="topline">${brand()}<a class="mini" href="#recipes">Review</a></div>
+      <div class="hello">
+        <p>${c ? "Hello," : "Welcome"}</p>
+        <button type="button" class="who-chip${c ? "" : " none"}" id="who" aria-label="${c ? "Cooking: " + esc(c.en) + ". Tap to change" : "Choose who's cooking"}">
+          ${c ? avatar(c) + `<span>${esc(c.en)}</span>` : `<span>Choose who's cooking</span>`}${I("chev", "i chev")}
+        </button>
+      </div>
       ${note ? `<p class="note" style="margin-top:16px">${esc(note)}</p>` : ""}
       <div class="orb-wrap">
-        <button type="button" class="orb" id="recBtn" ${ok ? "" : "disabled"} aria-label="Start recording">
+        <button type="button" class="orb" id="recBtn" aria-label="Record a recipe">
           ${I("mic")}<span class="lbl">Tap to talk</span>
         </button>
-        <p class="hint">${ok ? "Say the dish name first, then what you need, then how to cook it." : "Tap your name first."}</p>
+        <p class="hint">Say the dish name first, then what you need, then how to cook it.</p>
       </div>
-      <a class="admin-link" href="#recipes">Review recipes</a>
+      <a class="book-card" href="#book">
+        <span class="mc">${kolam(2)}</span>
+        <span class="t"><b>Read our book</b><small id="bookCount">${esc(C.bookTitle || "")}</small></span>
+        ${I("chev", "i chev")}
+      </a>
     </section>`;
-  app.querySelectorAll(".cook").forEach(b => b.onclick = () => { store("cook", b.dataset.cook); viewRecord(); });
-  $("recBtn").onclick = startRecording;
+  $("who").onclick = () => pickCook();
+  $("recBtn").onclick = () => store("cook") && C.cooks.some(x => x.id === store("cook")) ? startRecording() : pickCook(true);
   Store.syncPending().catch(() => {});
+  Store.list().then(all => {
+    const n = all.filter(r => r.ready).length, el = $("bookCount");
+    if (el) el.textContent = n ? `${n} recipe${n > 1 ? "s" : ""} so far` : "Opens as soon as a recipe is ready";
+  }).catch(() => {});
+}
+
+// bottom sheet: pick who is cooking, remembered on this phone
+function pickCook(thenRecord) {
+  const cur = store("cook");
+  const sh = document.createElement("div");
+  sh.className = "picker";
+  sh.innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="Who's cooking?">
+    <h2>Who's cooking?</h2>
+    ${C.cooks.map(c => `<button type="button" class="row" data-cook="${esc(c.id)}" aria-pressed="${c.id === cur}">${avatar(c)}<span>${esc(c.en)}</span>${c.id === cur ? `<span class="ok">${I("check")}</span>` : ""}</button>`).join("")}
+  </div>`;
+  const close = () => sh.remove();
+  sh.onclick = e => { if (e.target === sh) close(); };
+  sh.querySelectorAll(".row").forEach(b => b.onclick = () => {
+    store("cook", b.dataset.cook); close(); viewRecord();
+    if (thenRecord) startRecording();
+  });
+  document.addEventListener("keydown", function esc_(e) { if (e.key === "Escape") { close(); document.removeEventListener("keydown", esc_); } });
+  document.body.appendChild(sh);
+  sh.querySelector(".row").focus();
 }
 
 function pickMime() {
@@ -89,21 +118,26 @@ async function startRecording() {
   startRecording.busy = false;
   const mime = pickMime();
   const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
-  rec = { stream, mr, chunks: [], start: Date.now(), finals: [], partial: "", sr: null, on: true };
+  rec = { stream, mr, chunks: [], start: Date.now(), done: 0, paused: false, finals: [], partial: "", sr: null, on: true };
+  rec.elapsed = () => (rec.done + (rec.paused ? 0 : Date.now() - rec.start)) / 1000;
   mr.ondataavailable = e => e.data.size && rec.chunks.push(e.data);
   mr.start(1000);
 
   const BARS = 28;
   app.innerHTML = `
     <section class="live-screen">
-      <span class="pill"><b></b>Recording</span>
+      <span class="pill" id="pill"><b></b>Recording</span>
       <p class="timer" id="timer" aria-live="off">0:00</p>
       <p class="soft">Take your time. Speak slowly.</p>
       <div class="wave" id="wave" aria-hidden="true">${"<span></span>".repeat(BARS)}</div>
       <p class="caption" id="live"></p>
-      <button type="button" class="stop" id="stopBtn"><span class="sq"></span>I'm done</button>
+      <div class="live-actions">
+        <button type="button" class="btn-glass pause" id="pauseBtn">${I("pause")}<span>Pause</span></button>
+        <button type="button" class="stop" id="stopBtn"><span class="sq"></span>I'm done</button>
+      </div>
     </section>`;
   $("stopBtn").onclick = stopRecording;
+  $("pauseBtn").onclick = togglePause;
 
   try { rec.lock = await navigator.wakeLock.request("screen"); } catch (e) {}
 
@@ -118,6 +152,7 @@ async function startRecording() {
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const tick = () => {
       if (!rec || !rec.on) return;
+      if (rec.paused) { bars.forEach(b => b.style.height = "8%"); requestAnimationFrame(tick); return; }
       an.getByteFrequencyData(buf);
       bars.forEach((b, i) => {
         const mid = Math.abs(i - BARS / 2) / (BARS / 2);
@@ -129,7 +164,7 @@ async function startRecording() {
     tick();
   } catch (e) {}
 
-  rec.timer = setInterval(() => { const t = $("timer"); if (t) t.textContent = mmss((Date.now() - rec.start) / 1000); }, 500);
+  rec.timer = setInterval(() => { const t = $("timer"); if (t && rec) t.textContent = mmss(rec.elapsed()); }, 500);
   startSpeech();
 }
 
@@ -151,13 +186,36 @@ function startSpeech() {
     if (live) live.textContent = (rec.finals.slice(-2).join(" ") + " " + rec.partial).trim();
   };
   sr.onerror = e => { if (["not-allowed", "service-not-allowed", "audio-capture"].includes(e.error)) rec && (rec.noSpeech = true); };
-  sr.onend = () => { if (rec && rec.on && !rec.noSpeech) setTimeout(() => { try { rec && rec.on && sr.start(); } catch (e) {} }, 250); };
+  sr.onend = () => {
+    // a partial guess left hanging when recognition ends is kept once, not lost
+    if (rec && rec.partial) { rec.finals.push(rec.partial); rec.partial = ""; }
+    if (rec && rec.on && !rec.paused && !rec.noSpeech) setTimeout(() => { try { rec && rec.on && !rec.paused && sr.start(); } catch (e) {} }, 250);
+  };
   try { sr.start(); rec.sr = sr; } catch (e) {}
+}
+
+// Pause keeps the same take: audio, timer and words carry on after Resume.
+function togglePause() {
+  if (!rec) return;
+  const btn = $("pauseBtn"), pill = $("pill");
+  if (!rec.paused) {
+    rec.done += Date.now() - rec.start; rec.paused = true;
+    try { rec.mr.pause(); } catch (e) {}
+    try { rec.sr && rec.sr.stop(); } catch (e) {}
+    btn.className = "btn-grad pause"; btn.innerHTML = I("mic") + "<span>Resume</span>";
+    pill.innerHTML = "Paused"; pill.classList.add("paused");
+  } else {
+    rec.start = Date.now(); rec.paused = false;
+    try { rec.mr.resume(); } catch (e) {}
+    try { rec.sr && rec.sr.start(); } catch (e) {}
+    btn.className = "btn-glass pause"; btn.innerHTML = I("pause") + "<span>Pause</span>";
+    pill.innerHTML = "<b></b>Recording"; pill.classList.remove("paused");
+  }
 }
 
 async function stopRecording() {
   if (!rec) return;
-  const r = rec; r.on = false;
+  const r = rec; const secs = r.elapsed(); r.on = false;
   clearInterval(r.timer);
   try { r.sr && r.sr.stop(); } catch (e) {}
   try { r.lock && r.lock.release(); } catch (e) {}
@@ -165,11 +223,11 @@ async function stopRecording() {
   await new Promise(res => { r.mr.onstop = res; r.mr.stop(); });
   r.stream.getTracks().forEach(t => t.stop());
   rec = null;
-  if ((Date.now() - r.start) / 1000 < 2) return viewRecord("That was very short. Please try again.");
+  if (secs < 2) return viewRecord("That was very short. Please try again.");
 
   const blob = new Blob(r.chunks, { type: r.mr.mimeType || "audio/webm" });
   const transcript = (r.finals.join("\n") + (r.partial ? "\n" + r.partial : "")).trim();
-  viewTake({ blob, transcript, secs: (Date.now() - r.start) / 1000 });
+  viewTake({ blob, transcript, secs });
 }
 
 // Listen back before anything is stored. Nothing is saved or uploaded until "Save it".
@@ -279,7 +337,8 @@ async function viewEdit(id) {
   app.innerHTML = `
     <div class="topbar">
       <a class="btn btn-line btn-sm" href="#recipes">${I("back")}Recipes</a><span class="grow"></span>
-      <a class="btn btn-line btn-sm" href="#play-${esc(r.id)}">${I("qr")}QR page</a>
+      <a class="btn btn-line btn-sm" href="#page-${esc(r.id)}">${I("printer")}Page</a>
+      <a class="btn btn-line btn-sm" href="#play-${esc(r.id)}">${I("qr")}QR</a>
     </div>
     <h1>${esc(r.title || "Untitled recording")}</h1>
     <p class="soft" style="margin:6px 0 20px">${esc(c.en)} · recorded ${fmtDate(r.createdAt)}</p>
@@ -466,10 +525,30 @@ function kolam(n = 4) {
 const ORN = `<svg class="orn" viewBox="0 0 90 30" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M2 15h24M64 15h24"/><rect x="38" y="8" width="14" height="14" rx="4" transform="rotate(45 45 15)"/><rect x="27" y="11" width="8" height="8" rx="2.5" transform="rotate(45 31 15)"/><rect x="55" y="11" width="8" height="8" rx="2.5" transform="rotate(45 59 15)"/><circle cx="45" cy="15" r="1.4" fill="currentColor"/></svg>`;
 const RULE = `<svg viewBox="0 0 30 10" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><rect x="10.5" y="0.5" width="9" height="9" rx="2.8" transform="rotate(45 15 5)"/><circle cx="15" cy="5" r="1.1" fill="currentColor"/><circle cx="4" cy="5" r=".9" fill="currentColor"/><circle cx="26" cy="5" r=".9" fill="currentColor"/></svg>`;
 
-async function viewBook() {
+function recipePage(r, c, tpl, folio, ph, single) {
+  const ing = lines(r.ingredients), st = lines(r.steps);
+  return `<section class="sheet recipe ${tpl}" id="pg-${esc(r.id)}">
+        <div class="band"></div>
+        <div class="run"><span>${esc(c.ta)}</span><span>${esc(C.bookTitleEn || C.appName || "")}</span></div>
+        <div class="head">
+          <div><h2>${esc(r.title || "Untitled")}</h2><div class="rule">${RULE}</div></div>
+          <figure class="voice"><div class="qrbox">${qrSvg(playUrl(r.id))}</div><figcaption>Scan to hear <br>the recording</figcaption></figure>
+        </div>
+        ${ph ? `<img class="photo" src="${esc(ph)}" alt="">` : ""}
+        <div class="cols ${ing.length && st.length ? "" : "solo"}">
+          ${ing.length ? `<div class="ing"><h3>You will need</h3><ul>${ing.map(l => `<li>${esc(l)}</li>`).join("")}</ul></div>` : ""}
+          ${st.length ? `<div><h3>Method</h3><ol>${st.map(l => `<li>${esc(l)}</li>`).join("")}</ol></div>` : ""}
+        </div>
+        <span class="folio">${folio}</span>
+        ${single ? "" : `<a class="pg-btn no-print" href="#page-${esc(r.id)}">${I("printer")}Save this page</a>`}
+      </section>`;
+}
+
+// The whole book, or one recipe page on its own (#page-<id>) for printing or saving just that page.
+async function viewBook(only) {
   theme(false);
   app.innerHTML = `<p class="loading">Making the book…</p>`;
-  const all = (await Store.list()).filter(r => r.ready);
+  const all = (await Store.list()).filter(r => only ? r.id === only : r.ready);
   const photos = new Map(await Promise.all(all.map(async r => [r.id, await Store.mediaUrl(r.photo).catch(() => null)])));
   const placeholder = !C.publicUrl || !Store.online;
   const year = new Date().getFullYear();
@@ -481,39 +560,28 @@ async function viewBook() {
     const mine = all.filter(r => r.cook === c.id).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
     if (!mine.length) continue;
     chapterNo++;
-    pages.push(`<section class="sheet plain chapter">
-      <p class="num">Chapter ${chapterNo}</p>${ORN}
+    const tpl = "t-" + (c.template || "silk");
+    if (only) { mine.forEach(r => pages.push(recipePage(r, c, tpl, "", photos.get(r.id), true))); continue; }
+    pages.push(`<section class="sheet plain chapter ${tpl}">
+      <div class="band" style="width:100%"></div>
+      <div class="mid"><p class="num">Chapter ${chapterNo}</p>${ORN}
       <h2>${esc(c.guest ? "விருந்தினர் சமையல்" : c.ta)}</h2><p class="en">${c.guest ? "From the friends at our table" : "From " + esc(c.en) + "'s kitchen"}</p>
-      <p class="count">${mine.length} recipe${mine.length === 1 ? "" : "s"}</p></section>`);
+      ${c.motto ? `<p class="motto">${esc(c.motto)}</p>` : ""}
+      <p class="count">${mine.length} recipe${mine.length === 1 ? "" : "s"}</p></div>
+      <div class="band end" style="width:100%"></div></section>`);
     folio++;
-    for (const r of mine) {
-      folio++;
-      const ing = lines(r.ingredients), st = lines(r.steps), ph = photos.get(r.id);
-      pages.push(`<section class="sheet recipe">
-        <div class="run"><span>${esc(c.ta)}</span><span>${esc(C.bookTitleEn || C.appName || "")}</span></div>
-        <div class="head">
-          <div><h2>${esc(r.title || "Untitled")}</h2><div class="rule">${RULE}</div></div>
-          <figure class="voice"><div class="qrbox">${qrSvg(playUrl(r.id))}</div><figcaption>Scan to hear<br>the recording</figcaption></figure>
-        </div>
-        ${ph ? `<img class="photo" src="${esc(ph)}" alt="">` : ""}
-        <div class="cols ${ing.length && st.length ? "" : "solo"}">
-          ${ing.length ? `<div class="ing"><h3>You will need</h3><ul>${ing.map(l => `<li>${esc(l)}</li>`).join("")}</ul></div>` : ""}
-          ${st.length ? `<div><h3>Method</h3><ol>${st.map(l => `<li>${esc(l)}</li>`).join("")}</ol></div>` : ""}
-        </div>
-        <span class="folio">${folio}</span>
-      </section>`);
-    }
+    for (const r of mine) { folio++; pages.push(recipePage(r, c, tpl, folio, photos.get(r.id))); }
   }
   app.innerHTML = `
     <div class="book-tools no-print">
-      <div class="topbar"><a class="btn btn-line btn-sm" href="#recipes">${I("back")}Recipes</a><span class="grow"></span>
+      <div class="topbar"><a class="btn btn-line btn-sm" href="${only ? "#edit-" + esc(only) : "#record"}">${I("back")}${only ? "Back to recipe" : "Home"}</a>${only ? "" : `<a class="btn btn-line btn-sm" href="#recipes">Review</a>`}<span class="grow"></span>
         <button type="button" class="btn-grad btn-sm" id="print">${I("printer")}Save as PDF</button></div>
-      <h1>The book</h1>
+      <h1>${only ? "Just this page" : "The book"}</h1>
       ${placeholder ? `<p class="note" style="margin-top:12px">QR codes are placeholders until the cookbook is online. Don't print this version yet.</p>` : ""}
-      <p class="help">${all.length} recipe${all.length === 1 ? "" : "s"} · A5 pages. In the print window pick "Save as PDF", paper A5, margins "Default", and turn on "Background graphics".</p>
+      <p class="help">${only ? "One A5 page, in its cook's style." : `${all.length} recipe${all.length === 1 ? "" : "s"} · A5 pages.`} In the print window pick "Save as PDF", paper A5, margins "Default", and turn on "Background graphics".</p>
     </div>
     <div class="book">
-      <section class="sheet cover">
+      ${only ? "" : `<section class="sheet cover">
         <div class="frame"></div>
         <p class="top">A family cookbook</p>
         <div class="medal" style="color:var(--gold-lt)">${kolam(4)}</div>
@@ -527,7 +595,7 @@ async function viewBook() {
       </section>
       <section class="sheet plain dedication">
         ${ORN}<p>${esc(C.bookDedication || "")}</p>${ORN}
-      </section>
+      </section>`}
       ${pages.join("") || `<div class="empty no-print">${I("book")}<p><b>No recipes in the book yet</b></p><p>Open a recipe, check it, and switch on "ready for the book".</p></div>`}
     </div>`;
   $("print").onclick = () => window.print();
@@ -536,8 +604,14 @@ async function viewBook() {
 async function viewPlay(id) {
   theme(true);
   app.innerHTML = `<p class="loading">Loading…</p>`;
-  let r = null;
-  try { r = await Store.get(id); } catch (e) {}
+  // Once the book is made permanent, each voice lives on this same site as a plain file (keep/<id>.json + audio).
+  // The QR address never changes; we just prefer the kept copy over online storage.
+  let r = null, src = "";
+  try {
+    const k = await fetch("keep/" + encodeURIComponent(id) + ".json", { cache: "no-cache" });
+    if (k.ok) { r = await k.json(); src = "keep/" + r.audioFile; }
+  } catch (e) {}
+  if (!r) try { r = await Store.get(id); } catch (e) {}
   if (!r) {
     app.innerHTML = `<section class="play">${brand()}<p class="note" style="margin-top:20px">This recording isn't available here yet. It will play once the cookbook is online.</p></section>`;
     return;
@@ -553,7 +627,7 @@ async function viewPlay(id) {
         ${I("play")}
       </button>
       <p class="time" id="tm">0:00</p>
-      <audio id="au" preload="metadata" src="${esc(await Store.mediaUrl(r.audio))}"></audio>
+      <audio id="au" preload="metadata" src="${esc(src || await Store.mediaUrl(r.audio))}"></audio>
     </section>`;
   const a = $("au"), b = $("pp");
   b.onclick = () => { a.paused ? a.play().catch(() => {}) : a.pause(); };
@@ -584,6 +658,7 @@ function route() {
   window.scrollTo(0, 0);
   if (h === "recipes") return viewList();
   if (h === "book") return viewBook();
+  if (h.startsWith("page-")) return viewBook(h.slice(5));
   if (h.startsWith("edit-")) return viewEdit(h.slice(5));
   if (h.startsWith("play-")) return viewPlay(h.slice(5));
   viewRecord();
