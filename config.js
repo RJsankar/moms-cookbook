@@ -11,9 +11,9 @@ window.COOKBOOK_CONFIG = {
     { id: "guest", ta: "விருந்தினர்", en: "Guest", colour: "#8a6a2d", guest: true }
   ],
 
-  appName: "Our Family Kitchen",
-  bookTitle: "நம்ம வீட்டு சமையல்",
-  bookTitleEn: "Our Family Kitchen",
+  appName: "Kitchen Stories",
+  bookTitle: "சமையல் கதைகள்",
+  bookTitleEn: "Kitchen Stories",
   bookSubtitle: "Recipes from our family, in our own words and voices",
   // Printed on its own page after the title page. Change it to your own words.
   bookDedication: "For our children, and theirs, so the taste of home never gets lost.",

@@ -1,4 +1,4 @@
-# நம்ம வீட்டு சமையல் · Our Family Kitchen
+# சமையல் கதைகள் · Kitchen Stories
 
 A phone web page where the family (Rani, Chitra, RJ, Raj and guests) record recipes by voice, and RJ turns them
 into a printed A5 book with a QR code on every recipe that plays the original recording.
