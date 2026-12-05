@@ -2,7 +2,7 @@
 window.COOKBOOK_CONFIG = {
   // Everyone who records. Ids stay fixed once recipes exist (rani and chitra keep their old ids).
   // "en" is shown in the app; "ta" is used in the printed book.
-  // template: the look of their pages in the book: silk (Kanchipuram silk), checks (paalum pazhamum), kandangi (Chettinad cotton), lotus (indigo silk) or kolam.
+  // template: the look of their pages in the book: silk (Kanchipuram silk), checks (paalum pazhamum), kandangi (plum silk with gold zari), lotus (indigo silk) or kolam.
   // Optional: add photo: "photos/rj-amma.jpg" (a file next to index.html) so each mom can tap her own face.
   cooks: [
     { id: "rj-amma", ta: "ராணி", en: "Rani", colour: "#b5452b", template: "silk" },

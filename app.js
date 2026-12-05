@@ -82,13 +82,14 @@ function pickCook(thenRecord) {
     <h2>Who's cooking?</h2>
     ${C.cooks.map(c => `<button type="button" class="row" data-cook="${esc(c.id)}" aria-pressed="${c.id === cur}">${avatar(c)}<span>${esc(c.en)}</span>${c.id === cur ? `<span class="ok">${I("check")}</span>` : ""}</button>`).join("")}
   </div>`;
-  const close = () => sh.remove();
+  const onKey = e => { if (e.key === "Escape") close(); };
+  const close = () => { sh.remove(); document.removeEventListener("keydown", onKey); };
   sh.onclick = e => { if (e.target === sh) close(); };
   sh.querySelectorAll(".row").forEach(b => b.onclick = () => {
     store("cook", b.dataset.cook); close(); viewRecord();
     if (thenRecord) startRecording();
   });
-  document.addEventListener("keydown", function esc_(e) { if (e.key === "Escape") { close(); document.removeEventListener("keydown", esc_); } });
+  document.addEventListener("keydown", onKey);
   document.body.appendChild(sh);
   sh.querySelector(".row").focus();
 }
@@ -309,7 +310,7 @@ async function viewList() {
     <h1>Recipes</h1>
     <div class="stats">
       <div class="stat"><b>${all.length}</b><span>Recorded</span></div>
-      <div class="stat hot"><b>${all.length - ready}</b><span>To review</span></div>
+      <div class="stat ${all.length - ready ? "hot" : ""}"><b>${all.length - ready}</b><span>To review</span></div>
       <div class="stat"><b>${ready}</b><span>In the book</span></div>
     </div>
     ${Store.online ? "" : `<p class="note" style="margin-bottom:14px">Recordings are kept on this device only until online storage is set up.</p>`}
@@ -376,7 +377,7 @@ async function viewEdit(id) {
       <label for="ti">Dish name</label>
       <input type="text" id="ti" value="${esc(r.title)}" placeholder="e.g. வத்தக் குழம்பு">
       <label for="ck">Whose recipe</label>
-      <select id="ck">${C.cooks.map(o => `<option value="${esc(o.id)}" ${o.id === r.cook ? "selected" : ""}>${esc(o.en)}</option>`).join("")}</select>
+      <select id="ck">${C.cooks.some(o => o.id === r.cook) ? "" : `<option value="${esc(r.cook)}" selected>Not set (${esc(r.cook || "unknown")})</option>`}${C.cooks.map(o => `<option value="${esc(o.id)}" ${o.id === r.cook ? "selected" : ""}>${esc(o.en)}</option>`).join("")}</select>
       <label for="ing">Ingredients, one per line</label>
       <textarea id="ing" placeholder="துவரம் பருப்பு - 1 cup&#10;Tamarind - lemon size">${esc(r.ingredients)}</textarea>
       <label for="st">Steps, one per line</label>
@@ -554,7 +555,7 @@ async function viewBook(only) {
   let folio = 3, chapterNo = 0;
   const pages = [];
   for (const c of C.cooks) {
-    const mine = all.filter(r => r.cook === c.id).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
+    const mine = all.filter(r => r.cook === c.id || (c.guest && !C.cooks.some(k => k.id === r.cook))).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
     if (!mine.length) continue;
     chapterNo++;
     const tpl = "t-" + (c.template || "silk");
