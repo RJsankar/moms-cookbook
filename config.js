@@ -7,6 +7,7 @@ window.COOKBOOK_CONFIG = {
     { id: "raj-amma", ta: "Raj அம்மா", en: "Raj's Amma", colour: "#2f6b4f" }
   ],
 
+  appName: "Amma's Kitchen",
   bookTitle: "அம்மாவின் சமையல்",
   bookSubtitle: "Recipes in our mothers' own voices",
 
